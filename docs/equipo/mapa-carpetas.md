@@ -34,7 +34,7 @@ El arranque Windows de la raíz pertenece a A04: [iniciar-foodsave.cmd](../../in
 | `backend/app/modules/negocios` | Axel Cueva | Demo · Negocio y configuración | [Abrir](../../backend/app/modules/negocios/GUIA_DESARROLLO.md) |
 | `backend/app/modules/notificaciones` | Axel Cueva | Futuro; custodia | [Abrir](../../backend/app/modules/notificaciones/GUIA_DESARROLLO.md) |
 | `backend/app/modules/planificacion` | Max Rojas | Demo · Planificación y necesidades de ingredientes | [Abrir](../../backend/app/modules/planificacion/GUIA_DESARROLLO.md) |
-| `backend/app/modules/produccion` | Leonardo Vera | Futuro; custodia | [Abrir](../../backend/app/modules/produccion/GUIA_DESARROLLO.md) |
+| `backend/app/modules/produccion` | Leonardo Vera | Implementado | [Abrir](../../backend/app/modules/produccion/GUIA_DESARROLLO.md) |
 | `backend/app/modules/productos` | Edu Sanchez | Demo · Catálogo de productos y SKU | [Abrir](../../backend/app/modules/productos/GUIA_DESARROLLO.md) |
 | `backend/app/modules/promociones` | Leonardo Vera | Demo · Promociones sugeridas | [Abrir](../../backend/app/modules/promociones/GUIA_DESARROLLO.md) |
 | `backend/app/modules/pronosticos` | Kevin Bohorquez | Demo · Pronósticos y evaluación histórica | [Abrir](../../backend/app/modules/pronosticos/GUIA_DESARROLLO.md) |
@@ -95,7 +95,7 @@ El arranque Windows de la raíz pertenece a A04: [iniciar-foodsave.cmd](../../in
 | `frontend/src/app/notificaciones` | Axel Cueva | Futuro; custodia | [Abrir](../../frontend/src/app/notificaciones/GUIA_DESARROLLO.md) |
 | `frontend/src/app/panel` | Kevin Bohorquez | Demo · Pronósticos y evaluación histórica | [Abrir](../../frontend/src/app/panel/GUIA_DESARROLLO.md) |
 | `frontend/src/app/planificacion` | Max Rojas | Demo · Planificación y necesidades de ingredientes | [Abrir](../../frontend/src/app/planificacion/GUIA_DESARROLLO.md) |
-| `frontend/src/app/produccion` | Leonardo Vera | Futuro; custodia | [Abrir](../../frontend/src/app/produccion/GUIA_DESARROLLO.md) |
+| `frontend/src/app/produccion` | Leonardo Vera | Implementado | [Abrir](../../frontend/src/app/produccion/GUIA_DESARROLLO.md) |
 | `frontend/src/app/productos` | Edu Sanchez | Demo · Catálogo de productos y SKU | [Abrir](../../frontend/src/app/productos/GUIA_DESARROLLO.md) |
 | `frontend/src/app/promociones` | Leonardo Vera | Demo · Promociones sugeridas | [Abrir](../../frontend/src/app/promociones/GUIA_DESARROLLO.md) |
 | `frontend/src/app/pronosticos` | Kevin Bohorquez | Demo · Pronósticos y evaluación histórica | [Abrir](../../frontend/src/app/pronosticos/GUIA_DESARROLLO.md) |
@@ -121,7 +121,7 @@ El arranque Windows de la raíz pertenece a A04: [iniciar-foodsave.cmd](../../in
 | `frontend/src/features/inicializacion` | Edu Sanchez | Demo · Asistente y primera carga | [Abrir](../../frontend/src/features/inicializacion/GUIA_DESARROLLO.md) |
 | `frontend/src/features/inventario` | Leonardo Vera | Demo · Inventario por lotes y movimientos | [Abrir](../../frontend/src/features/inventario/GUIA_DESARROLLO.md) |
 | `frontend/src/features/planificacion` | Max Rojas | Demo · Planificación y necesidades de ingredientes | [Abrir](../../frontend/src/features/planificacion/GUIA_DESARROLLO.md) |
-| `frontend/src/features/produccion` | Leonardo Vera | Futuro; custodia | [Abrir](../../frontend/src/features/produccion/GUIA_DESARROLLO.md) |
+| `frontend/src/features/produccion` | Leonardo Vera | Implementado | [Abrir](../../frontend/src/features/produccion/GUIA_DESARROLLO.md) |
 | `frontend/src/features/productos` | Edu Sanchez | Demo · Catálogo de productos y SKU | [Abrir](../../frontend/src/features/productos/GUIA_DESARROLLO.md) |
 | `frontend/src/features/promociones` | Leonardo Vera | Demo · Promociones sugeridas | [Abrir](../../frontend/src/features/promociones/GUIA_DESARROLLO.md) |
 | `frontend/src/features/pronosticos` | Kevin Bohorquez | Demo · Pronósticos y evaluación histórica | [Abrir](../../frontend/src/features/pronosticos/GUIA_DESARROLLO.md) |
