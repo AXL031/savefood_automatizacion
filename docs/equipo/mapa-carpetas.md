@@ -87,6 +87,7 @@ El arranque Windows de la raíz pertenece a A04: [iniciar-foodsave.cmd](../../in
 | `frontend/src/app/desperdicio` | Leonardo Vera | Implementado | [Abrir](../../frontend/src/app/desperdicio/GUIA_DESARROLLO.md) |
 | `frontend/src/app/excedentes` | Leonardo Vera | Implementado | [Abrir](../../frontend/src/app/excedentes/GUIA_DESARROLLO.md) |
 | `frontend/src/app/informes` | Kevin Bohorquez | K04; reportes de lectura | [Abrir](../../frontend/src/app/informes/GUIA_DESARROLLO.md) |
+| `frontend/src/app/indicadores` | Kevin Bohorquez | Implementado | [Abrir](../../frontend/src/app/indicadores/GUIA_DESARROLLO.md) |
 | `frontend/src/app/ingredientes` | Max Rojas | Demo · Ingredientes y unidades | [Abrir](../../frontend/src/app/ingredientes/GUIA_DESARROLLO.md) |
 | `frontend/src/app/inicializacion` | Edu Sanchez | Demo · Asistente y primera carga | [Abrir](../../frontend/src/app/inicializacion/GUIA_DESARROLLO.md) |
 | `frontend/src/app/inicializacion/piloto` | Edu Sanchez, coordinación de Axel | Demo · Carga rápida del CSV bakery | [Abrir](../../frontend/src/app/inicializacion/piloto/GUIA_DESARROLLO.md) |
@@ -121,6 +122,7 @@ El arranque Windows de la raíz pertenece a A04: [iniciar-foodsave.cmd](../../in
 | `frontend/src/features/inicializacion` | Edu Sanchez | Demo · Asistente y primera carga | [Abrir](../../frontend/src/features/inicializacion/GUIA_DESARROLLO.md) |
 | `frontend/src/features/inventario` | Leonardo Vera | Demo · Inventario por lotes y movimientos | [Abrir](../../frontend/src/features/inventario/GUIA_DESARROLLO.md) |
 | `frontend/src/features/planificacion` | Max Rojas | Demo · Planificación y necesidades de ingredientes | [Abrir](../../frontend/src/features/planificacion/GUIA_DESARROLLO.md) |
+| `frontend/src/features/indicadores` | Kevin Bohorquez | Implementado | [Abrir](../../frontend/src/features/indicadores/GUIA_DESARROLLO.md) |
 | `frontend/src/features/notificaciones` | Axel Cueva | Implementado | [Abrir](../../frontend/src/features/notificaciones/GUIA_DESARROLLO.md) |
 | `frontend/src/features/produccion` | Leonardo Vera | Implementado | [Abrir](../../frontend/src/features/produccion/GUIA_DESARROLLO.md) |
 | `frontend/src/features/productos` | Edu Sanchez | Demo · Catálogo de productos y SKU | [Abrir](../../frontend/src/features/productos/GUIA_DESARROLLO.md) |
