@@ -245,3 +245,27 @@ def test_error_proveedor_no_filtra_secretos():
     cliente = ClientePayme(CONFIG, httpx.MockTransport(lambda r: httpx.Response(500, text="token-privado secreto-prueba")))
     with pytest.raises(ErrorAPI) as e: cliente._request("POST", "https://auth.preprod.alignet.io/token")
     assert "secreto-prueba" not in str(e.value) and "token-privado" not in str(e.value)
+
+
+def _disponibles(c, producto_id):
+    return [c.post("/api/v1/pagos/cotizar", json={"lineas": [{"producto_id": producto_id, "cantidad": n}]})
+            .json()["datos"]["lineas"][0]["disponible"] for n in range(1, 21)]
+
+
+def test_cotizacion_no_permite_deducir_el_stock_exacto(api):
+    """FUN-002: la respuesta depende solo del estado público, no de la cantidad real."""
+    c, _ = api
+    # Productos 4 (stock 3) y 12 (stock 4): ambos «últimas unidades»; deben ser indistinguibles.
+    assert _disponibles(c, 4) == _disponibles(c, 12) == [True] + [False] * 19
+    # Productos 5 (stock 6) y 20 (stock 20): ambos «disponible»; máximo 6 por pedido en los dos.
+    assert _disponibles(c, 5) == _disponibles(c, 20) == [True] * 6 + [False] * 14
+    linea = c.post("/api/v1/pagos/cotizar", json={"lineas": [{"producto_id": 6, "cantidad": 1}]}).json()["datos"]["lineas"][0]
+    assert linea["estado_stock"] == "AGOTADO" and linea["disponible"] is False and linea["cantidad_maxima"] == 0
+
+
+def test_pago_respeta_el_tope_publico(api):
+    """El mismo tope rige al iniciar el pago: no se sortea llamando a la API."""
+    c, _ = api
+    body = entrada(); body["lineas"] = [{"producto_id": 4, "cantidad": 2}]
+    r = c.post("/api/v1/pagos", json=body)
+    assert r.status_code == 409 and r.json()["error"]["codigo"] == "STOCK_INSUFICIENTE"

@@ -75,6 +75,12 @@ def test_solo_caja_se_consolida_y_el_modelo_la_lee(escenario):
         historial = leer_historial(s, [ids[0]], DIA, DIA + timedelta(days=1))
     assert [(h.fecha_local, h.unidades_vendidas) for h in historial] == [(DIA, 2)]
 
+    # FUN-001: la cobertura del cierre compara solo canales que van al historial (la venta TIENDA no la baja).
+    from app.modules.informes.indicadores import historial_operativo
+    with sesiones() as s:
+        kpi = historial_operativo(s, DIA, DIA)
+    assert kpi == {"unidades_en_tickets": 2, "unidades_cerradas_al_historial": 2, "cobertura_cierre_pct": 100.0}
+
     repetido = c.post(RUTA, headers=admin, json={"fecha": DIA.isoformat(), "jornada_terminada": True}).json()["datos"]
     assert repetido["repetido"] and repetido["cierre_id"] == datos["cierre_id"]
     with sesiones() as s:

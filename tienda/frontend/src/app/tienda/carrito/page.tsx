@@ -139,9 +139,9 @@ export default function PaginaCarrito() {
                       <div className="t-cantidad">
                         <button type="button" disabled={bloqueado} onClick={() => cambiarCantidad(linea.producto_id, linea.cantidad - 1)} aria-label={`Quitar una unidad de ${p?.nombre ?? "producto"}`}><Icono nombre="menos" tamano={12} /></button>
                         <span aria-live="polite">{linea.cantidad}</span>
-                        <button type="button" onClick={() => cambiarCantidad(linea.producto_id, linea.cantidad + 1)} disabled={bloqueado || linea.cantidad >= MAX_UNIDADES_POR_LINEA} aria-label={`Agregar una unidad de ${p?.nombre ?? "producto"}`}><Icono nombre="mas" tamano={12} /></button>
+                        <button type="button" onClick={() => cambiarCantidad(linea.producto_id, linea.cantidad + 1)} disabled={bloqueado || linea.cantidad >= Math.min(MAX_UNIDADES_POR_LINEA, cot?.cantidad_maxima ?? MAX_UNIDADES_POR_LINEA)} aria-label={`Agregar una unidad de ${p?.nombre ?? "producto"}`}><Icono nombre="mas" tamano={12} /></button>
                       </div>
-                      {cot && !cot.disponible ? <span className="t-linea-aviso"><EstadoStock estado={cot.estado_stock} /> Reduce la cantidad o quítalo.</span> : null}
+                      {cot && !cot.disponible ? <span className="t-linea-aviso"><EstadoStock estado={cot.estado_stock} /> {cot.cantidad_maxima ? `Máximo ${cot.cantidad_maxima} por pedido. Reduce la cantidad.` : "Quítalo para continuar."}</span> : null}
                     </div>
                     <strong className="t-linea-subtotal">{cot ? soles(cot.subtotal) : "…"}</strong>
                   </li>

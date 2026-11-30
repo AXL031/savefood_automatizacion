@@ -124,7 +124,8 @@ def cotizar_comercio(s,datos):
     if datos.origen_catalogo!=publicado['origen']:
         raise ErrorAPI(409,'CATALOGO_CAMBIO','El catálogo cambió de origen. Vuelve a seleccionar los productos.')
     s.commit()
-    return foodsave('/cotizar','POST',{'origen':publicado['origen'],'lineas':[l.model_dump() for l in datos.lineas]})
+    from .pagos import aplicar_tope_publico  # FUN-002: el navegador solo ve disponibilidad derivada del estado.
+    return aplicar_tope_publico(foodsave('/cotizar','POST',{'origen':publicado['origen'],'lineas':[l.model_dump() for l in datos.lineas]}))
 
 
 def preparar_vinculo(s,pago,cotizacion):

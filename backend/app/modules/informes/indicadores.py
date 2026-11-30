@@ -182,13 +182,15 @@ def compras(sesion: Session, desde: date, hasta: date) -> dict:
 
 
 def historial_operativo(sesion: Session, desde: date, hasta: date) -> dict:
+    from app.modules.ventas.cierre import CANALES
     from app.modules.ventas.modelos_caja import LineaTicketVenta, TicketVenta
     from app.modules.ventas.modelos import RevisionVenta, VentaDiaria
 
+    # Solo los canales que el cierre lleva al historial (TIENDA queda fuera, ADR-009 §5; FUN-001).
     tickets = sesion.scalar(select(func.coalesce(func.sum(LineaTicketVenta.cantidad), 0))
                             .join(TicketVenta, TicketVenta.id == LineaTicketVenta.ticket_id)
-                            .where(TicketVenta.estado == "CONFIRMADA", TicketVenta.fecha_local >= desde,
-                                   TicketVenta.fecha_local <= hasta)) or 0
+                            .where(TicketVenta.estado == "CONFIRMADA", TicketVenta.canal.in_(CANALES),
+                                   TicketVenta.fecha_local >= desde, TicketVenta.fecha_local <= hasta)) or 0
     cerradas = sesion.scalar(select(func.coalesce(func.sum(VentaDiaria.unidades_vendidas), 0))
                              .join(RevisionVenta, (RevisionVenta.venta_id == VentaDiaria.id) &
                                    (RevisionVenta.numero_revision == VentaDiaria.revision_actual))

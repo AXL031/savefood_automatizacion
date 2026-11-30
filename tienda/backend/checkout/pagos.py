@@ -26,6 +26,26 @@ def _centimos(valor):
     return int((Decimal(str(valor)) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
+# FUN-002: la tienda solo puede revelar el estado público (agotado / últimas unidades ≤ 5 / disponible > 5).
+# Una respuesta exacta a «¿hay N unidades?» permitiría deducir el stock probando cantidades, así que la
+# cantidad admitida por línea se deriva SOLO del estado: lo que ese estado garantiza como mínimo.
+UMBRAL_ULTIMAS_UNIDADES = 5
+TOPE_PUBLICO = {"AGOTADO": 0, "ULTIMAS_UNIDADES": 1, "DISPONIBLE": UMBRAL_ULTIMAS_UNIDADES + 1}
+
+
+def tope_publico(estado_stock: str) -> int:
+    return TOPE_PUBLICO.get(estado_stock, 0)
+
+
+def aplicar_tope_publico(cotizacion: dict) -> dict:
+    """Recalcula `disponible` sin revelar más que el estado; también lo usa POST /pagos antes de cobrar."""
+    for linea in cotizacion["lineas"]:
+        tope = tope_publico(linea.get("estado_stock", "AGOTADO"))
+        linea["disponible"] = bool(linea.get("disponible")) and linea["cantidad"] <= tope
+        linea["cantidad_maxima"] = tope
+    return cotizacion
+
+
 def cotizar(datos: CotizarPago):
     catalogo = json.loads(Path(__file__).with_name("catalogo_prueba.json").read_text(encoding="utf-8"))
     productos = {p["id"]: p for p in catalogo["productos"]}
@@ -45,9 +65,10 @@ def cotizar(datos: CotizarPago):
                        "precio_unitario_base": f"{Decimal(base)/100:.2f}", "unidades_con_promocion": con_promo,
                        "precio_promocional": f"{Decimal(rebajado)/100:.2f}" if promo else None,
                        "subtotal": f"{Decimal(subtotal)/100:.2f}", "disponible": linea.cantidad <= stock,
-                       "estado_stock": "AGOTADO" if not stock else "ULTIMAS_UNIDADES" if stock <= 5 else "DISPONIBLE"})
+                       "estado_stock": "AGOTADO" if not stock else "ULTIMAS_UNIDADES" if stock <= UMBRAL_ULTIMAS_UNIDADES else "DISPONIBLE"})
     total = sum(_centimos(l["subtotal"]) for l in lineas)
-    return {"lineas": lineas, "total": f"{Decimal(total)/100:.2f}", "moneda": "PEN", "catalogo": catalogo["version"]}
+    return aplicar_tope_publico({"lineas": lineas, "total": f"{Decimal(total)/100:.2f}", "moneda": "PEN",
+                                 "catalogo": catalogo["version"]})
 
 
 def crear_pago(sesion: Session, datos: CrearPago, config, cotizacion_comercial=None):
@@ -85,7 +106,7 @@ def crear_pago(sesion: Session, datos: CrearPago, config, cotizacion_comercial=N
             or Decimal(datos.total_revisado)!=Decimal(cotizacion['total'])):
             raise ErrorAPI(409,'COTIZACION_CAMBIO','La cotización cambió. Revisa el total antes de pagar.')
     if any(not l["disponible"] for l in cotizacion["lineas"]):
-        raise ErrorAPI(409, "STOCK_INSUFICIENTE", "La cantidad supera las existencias del catálogo de prueba.")
+        raise ErrorAPI(409, "STOCK_INSUFICIENTE", "Reduce la cantidad: un producto supera el máximo por pedido según su disponibilidad.")
     pago = PagoTiendaPrueba(id=str(uuid4()), clave_hash=clave, huella=huella,
                            operacion=str(secrets.randbelow(900_000_000_000) + 100_000_000_000),
                            merchant_code=config.merchant_code, metodo=datos.metodo,

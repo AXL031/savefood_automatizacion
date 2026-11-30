@@ -8,7 +8,7 @@
 | `pronostico` | Pares evaluados; MAE, WAPE, faltantes y sobrantes del modelo; los mismos para la regla manual (mismo día de la semana anterior, o promedio de 7 días si no hubo registro) sobre los pares comunes; mejora en puntos de WAPE. | `evaluacion_pronostico` (última por producto-fecha) y `venta_diaria`. |
 | `control` | Avisos del período por tipo (fallos definitivos, desviaciones, merma, riesgo de excedente, proveedor) y cuántos se resolvieron. | `aviso_operacion`. |
 | `compras` | Pedidos por estado, enviados, mediana de aprobación a envío y envíos por verificar. | `pedido_compra`, `envio_pedido`. |
-| `historial_operativo` | Unidades vendidas en tickets y unidades llevadas al historial por el cierre del día. | Tickets confirmados y revisiones `CIERRE`. |
+| `historial_operativo` | Unidades vendidas en tickets de los canales que van al historial (hoy solo `PRESENCIAL`, `ventas.cierre.CANALES`) y unidades llevadas al historial por el cierre del día. `cobertura_cierre_pct` = cerradas ÷ tickets de esos canales; los tickets `TIENDA` no entran (ADR-009 §5, FUN-001). | Tickets confirmados y revisiones `CIERRE`. |
 | `merma` | Unidades, valor estimado y tasa de merma. | `registro_merma` (ver contrato de merma). |
 | `produccion` | Planes, planificado, producido, cumplimiento y vendido. | Ver contrato de producción. |
 | `riesgo_excedente_actual` | Conteo por nivel y excedente esperado a la fecha operativa. | Ver contrato de excedentes. |

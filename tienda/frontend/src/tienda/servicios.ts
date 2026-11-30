@@ -146,6 +146,8 @@ export type LineaCotizada = {
   subtotal: string;
   disponible: boolean;
   estado_stock: EstadoStock;
+  /** Máximo por pedido derivado SOLO del estado público (FUN-002): agotado 0, últimas unidades 1, disponible 6. */
+  cantidad_maxima?: number;
 };
 export type Cotizacion = { origen?: string; huella?: string; lineas: LineaCotizada[]; total: string; moneda: "PEN" };
 

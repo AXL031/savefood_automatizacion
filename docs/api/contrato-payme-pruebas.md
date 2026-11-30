@@ -50,7 +50,7 @@ FoodSave disponible. Las APIs reales de catálogo/stock/pedido siguen pendientes
 | Ruta | Entrada / comportamiento |
 |---|---|
 | `GET /configuracion` | Solo disponibilidad, ambiente de pruebas y cuatro métodos; sin credenciales. |
-| `POST /cotizar` | `{lineas:[{producto_id,cantidad}]}`; cotización del catálogo de prueba, sin efecto. |
+| `POST /cotizar` | `{lineas:[{producto_id,cantidad}]}`; cotización sin efecto (catálogo de prueba o, en modo `api`, FoodSave). **Desde el 30-11-2026 (FUN-002):** `disponible` y `cantidad_maxima` dependen solo de `estado_stock`. Agotado admite 0, `ULTIMAS_UNIDADES` 1 y `DISPONIBLE` 6 por línea, de modo que la respuesta no permite deducir el stock real probando cantidades. `POST /pagos` aplica el mismo tope y devuelve `409 STOCK_INSUFICIENTE`. Riesgo residual: con promoción, el subtotal sigue mostrando cuántas unidades (hasta el tope) tienen precio promocional. |
 | `POST /` | `clave_checkout` UUID4, método, líneas, comprador `{nombres,apellidos,correo}`, entrega; persiste operación, obtiene nonce y devuelve configuración Flex de un solo método. |
 | `GET /{id}` | Capacidad en `Authorization: Bearer <clave_checkout>`; snapshot y resultado seguro del pago. |
 | `POST /{id}/verificar` | Misma capacidad, `{transaction_id?:string}`; consulta Payme, contrasta comercio/operación/método/monto/moneda y persiste estado. |

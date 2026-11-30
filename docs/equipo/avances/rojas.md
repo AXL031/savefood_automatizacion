@@ -20,6 +20,20 @@ Leer [dependencias](../dependencias.md) y [reglas del registro](README.md). Este
 
 ## Bitácora
 
+### 30-11-2026 America/Lima — Auditoría funcional: FUN-001, FUN-002 y FUN-009
+
+- **Autor y responsable:** Max Rojas, con Claude Code, a pedido del usuario. FUN-002 es del bloque Tienda. FUN-001 toca Indicadores (Bohorquez) y FUN-009 corrige este registro.
+- **Estado:** INTEGRADO en la instalación habitual (API de FoodSave, API y frontend de la tienda reconstruidos).
+- **FUN-001 (KPI de cobertura del cierre):** [indicadores.py](../../../backend/app/modules/informes/indicadores.py) `historial_operativo` cuenta solo los tickets de `ventas.cierre.CANALES` (PRESENCIAL), igual que el cierre. Antes, una venta TIENDA bajaba la cobertura aunque el cierre estuviera completo; era una regresión de ARQ-001. Se actualizó [contrato-indicadores.md](../../api/contrato-indicadores.md) y se añadió una aserción a `test_solo_caja_se_consolida…`: una venta de caja y una TIENDA el mismo día dan 100 %.
+- **FUN-002 (stock deducible por cotización):** por decisión del usuario, tope estricto. `aplicar_tope_publico` en [pagos.py](../../../tienda/backend/checkout/pagos.py) deriva `disponible` y el nuevo `cantidad_maxima` solo del estado: AGOTADO 0, ULTIMAS_UNIDADES 1 y DISPONIBLE 6. Se aplica en las dos cotizaciones públicas: ejemplo y `integracion.cotizar_comercio` en modo api. `POST /pagos` usa el mismo tope (`409 STOCK_INSUFICIENTE`). La cotización privada de FoodSave sigue exacta. El carrito limita el botón «+» y muestra «Máximo N por pedido». Contratos actualizados: [Payme](../../api/contrato-payme-pruebas.md) e [integración](../../api/contrato-integracion-tienda.md). **Costo aceptado:** como máximo 1 unidad por pedido de un producto en «últimas unidades» y 6 de uno disponible. **Riesgo residual:** el subtotal con promoción muestra cuántas unidades, hasta el tope, tienen precio promocional.
+- **FUN-009:** se anotaron las entradas que atribuían 2 fallos a HEAD. Eran del montaje en solo lectura; las entradas originales se conservan.
+- **Pruebas:**
+  - FoodSave en una copia escribible con SQLite: 409 pasan (incluye `foodsave-ml/tests`) y 36 omitidas por PostgreSQL; cierre e indicadores dan 17 de 17.
+  - Backend de la tienda: 41 pasan, con las nuevas `test_cotizacion_no_permite_deducir_el_stock_exacto` y `test_pago_respeta_el_tope_publico`.
+  - Frontend de la tienda: `next build` y `npm test` 13/13.
+  - En vivo: el sondeo de cantidades 1-7 da `TFFFFFF` para los stocks 3 y 4 y `TTTTTTF` para 6 y 20; las webs responden 200.
+- **Commit/PR:** cambios locales, sin commit.
+
 ### 30-11-2026 America/Lima — Hallazgos de prioridad baja de la auditoría (ARQ-006 a ARQ-014)
 
 - **Autor y responsable:** Max Rojas, con Claude Code, a pedido del usuario. Toca áreas de Cueva (acceso, infraestructura), Bohorquez (ML), Aguirre (enlaces) y Vera (promociones e inventario) solo con cambios localizados. La lógica de dominio no cambia.
@@ -40,7 +54,7 @@ Leer [dependencias](../dependencias.md) y [reglas del registro](README.md). Este
   | Nuevo (tienda) | Corregido | [servicios.ts](../../../tienda/frontend/src/tienda/servicios.ts): se quitaron las ramas `api` de `confirmarPedido`, `listarPedidos` y `obtenerPedido`, que llamaban a `/api/v1/tienda/pedidos`, inexistente. Los pedidos con número son solo locales; el comentario de cabecera describe el flujo vigente. |
 
 - **Pruebas:**
-  - Contenedor desechable con SQLite y sin montar `foodsave-ml` encima: 344 pasan, 36 omitidas y los 2 fallos previos de HEAD. Incluye las pruebas nuevas `test_ml_runtime.py` (3), `test_limite_de_intentos_fallidos` y `test_clave_publica_solo_con_web_local`.
+  - Contenedor desechable con SQLite y sin montar `foodsave-ml` encima: 344 pasan, 36 omitidas y 2 fallos (**corrección FUN-009:** no eran fallos de HEAD sino del entorno de prueba; ver la entrada «Auditoría funcional: FUN-001, FUN-002 y FUN-009»). Incluye las pruebas nuevas `test_ml_runtime.py` (3), `test_limite_de_intentos_fallidos` y `test_clave_publica_solo_con_web_local`.
   - Tienda: `next build` compila con chequeo de tipos y `npm test` da 13/13.
   - En vivo: `/salud` ok; `:3000`, `:3101/tienda` y `/tienda/pedidos` responden 200; `0027 (head)`; `MERMA_AUTOMATICA=1`; `PUBLIC_BASE_URL=:3000`.
   - El límite de intentos no se probó contra la cuenta real, para no bloquearla.
@@ -53,7 +67,7 @@ Leer [dependencias](../dependencias.md) y [reglas del registro](README.md). Este
 - **Qué cambió:** antes `TIENDA_ORIGIN` estaba permitido por CORS en toda la API de FoodSave. Ahora [principal.py](../../../backend/app/principal.py) usa `CORSPorRuta`: el origen de la tienda solo en `/api/v1/tienda/*`, el del Administrador en toda la API. El resto de la configuración CORS no cambió: sin credenciales, mismos métodos y cabeceras. Documentado en la [guía del módulo](../../../backend/app/modules/tienda/GUIA_DESARROLLO.md).
 - **Pruebas:**
   - Contenedor desechable con SQLite: `test_tienda_sesion.py` da 9 pasan, con una prueba nueva parametrizada sobre `productos`, `tienda-admin`, `integracion-tienda` y `ventas/tickets`.
-  - Suite completa: 339 pasan, 36 omitidas y los 2 fallos previos que también ocurren en HEAD.
+  - Suite completa: 339 pasan, 36 omitidas y 2 fallos. **Corrección FUN-009:** no ocurren en HEAD; venían del montaje en solo lectura (ver la entrada «Auditoría funcional: FUN-001, FUN-002 y FUN-009»).
   - En vivo, tras reconstruir `api`: preflight de `:3101` → 200 en `/tienda/sesion/google` y 400 en `/productos` y `/tienda-admin/productos`. `:3000` → 200 en ambos. La web del Administrador responde 200.
 - **Commit/PR:** cambios locales, sin commit.
 
@@ -111,6 +125,7 @@ Leer [dependencias](../dependencias.md) y [reglas del registro](README.md). Este
   - Ejecutadas en un contenedor desechable con la imagen `savefood_automatizacion-api`, el código actual montado en solo lectura y SQLite en memoria (sin tocar la base viva).
   - `pytest tests/unit tests/integration`: 335 pasan, 36 omitidas (requieren PostgreSQL) y 2 fallan.
   - Las 2 que fallan (`test_planificacion_conciliada::test_propuesta_real_atomica_y_reentrega` y `test_preparacion_e03::test_catboost_real_y_evaluacion_sin_reimportar`) fallan igual en HEAD sin este cambio.
+  - **Corrección FUN-009 (30-11-2026):** la conclusión anterior era incorrecta. Ambas fallaban porque el repositorio se montó en solo lectura y CatBoost escribe `catboost_info/` en el directorio actual (`CatBoostError: Read-only file system`). Con una copia escribible pasan las dos, en HEAD y con este cambio. No es un defecto del código.
   - Límite del entorno: la carpeta vacía y no versionada `backend/foodsave-ml` tapa a `foodsave-ml/` en `ml_runtime.preparar_ruta_ml`, así que hubo que montar la carpeta real encima.
   - No se ejecutaron las pruebas con PostgreSQL ni `tsc`.
 - **Siguiente paso:** revisión de Sanchez y Bohorquez. Reconstruir la instalación viva (ARQ-002) solo con respaldo y autorización.
