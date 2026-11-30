@@ -30,6 +30,7 @@ if config.config_file_name and config.get_section(config.config_ini_section, {})
 from app.modules.operaciones import modelos as operaciones_modelos  # noqa: F401
 from app.modules.comercio import modelos as comercio_modelos  # noqa: F401
 from app.modules.desperdicio import modelos as desperdicio_modelos  # noqa: F401
+from app.modules.notificaciones import modelos as notificaciones_modelos  # noqa: F401
 
 target_metadata = Base.metadata
 
