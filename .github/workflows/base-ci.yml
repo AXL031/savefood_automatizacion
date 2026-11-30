@@ -17,7 +17,7 @@ jobs:
           python-version: '3.12'
       - name: Pruebas Python
         run: |
-          python -m pip install -e './backend[test,ml]'
+          python -m pip install -c backend/requirements.lock -e './backend[test,ml]'
           python -m pytest backend/tests/unit backend/tests/integration foodsave-ml/tests -q
       - name: Validar Compose
         run: docker compose config --quiet

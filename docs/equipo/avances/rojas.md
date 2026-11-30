@@ -20,6 +20,32 @@ Leer [dependencias](../dependencias.md) y [reglas del registro](README.md). Este
 
 ## Bitácora
 
+### 30-11-2026 America/Lima — Hallazgos de prioridad baja de la auditoría (ARQ-006 a ARQ-014)
+
+- **Autor y responsable:** Max Rojas, con Claude Code, a pedido del usuario. Toca áreas de Cueva (acceso, infraestructura), Bohorquez (ML), Aguirre (enlaces) y Vera (promociones e inventario) solo con cambios localizados. La lógica de dominio no cambia.
+- **Estado:** INTEGRADO en la instalación habitual (FoodSave y frontend de la tienda reconstruidos).
+- **Qué cambió, por hallazgo:**
+
+  | Hallazgo | Resultado | Detalle y archivos |
+  |---|---|---|
+  | ARQ-008 | Corregido | La clave de demo por defecto (pública en el repositorio) solo crea la cuenta si la web es local (`localhost`, `127.0.0.1`, `::1`). Si no, registra una advertencia. Ver [simulacion/servicio.py](../../../backend/app/modules/simulacion/servicio.py) y su guía. La cuenta fija de la exposición sigue igual en local. |
+  | ARQ-010 | Correcto según contrato | `contrato-operacion-integrada.md` define la bandera como «agregar enlace al mensaje». El enlace manual del administrador es intencional. Solo se aclaró el comentario de [.env.example](../../../.env.example). |
+  | ARQ-009 | Corregido | Nuevo [backend/requirements.lock](../../../backend/requirements.lock) (73 versiones de la imagen validada), usado con `pip install -c` en el [Dockerfile](../../../backend/Dockerfile) y en CI. La imagen reconstruida coincide exactamente con el lock y `pip check` está limpio. |
+  | ARQ-011 | Corregido (localizado) | [ml_runtime.py](../../../backend/app/modules/pronosticos/ml_runtime.py) solo acepta la carpeta que contiene `metadata.py` y falla de forma explícita si otro paquete oculta `metadata`. Se eliminó la carpeta vacía no versionada `backend/foodsave-ml`, que tapaba a la real. Convertir `foodsave-ml` en paquete propio queda para Bohorquez. |
+  | ARQ-013 | Corregido | Límite de 5 fallos por correo en 15 min → `429 DEMASIADOS_INTENTOS`. En memoria del proceso (un solo worker de uvicorn), reiniciado por un acceso correcto. Ver [autenticacion/rutas.py](../../../backend/app/modules/autenticacion/rutas.py) y `docs/api/contratos.md`. |
+  | ARQ-007 | Verificado, correcto | Un solo camino de aprobación: la regla `/promociones` genera `PromocionOperacion` PENDIENTE (`operaciones/monitoreo.py`), y solo `/operaciones/promociones/{id}/decision` aprueba lo que publica la tienda. |
+  | ARQ-014 | Verificado, correcto | `inventario/ventas.disponibilidad_para_venta` ya resta las reservas activas. |
+  | ARQ-006 | Parcial | ARQ-001 retiró la dependencia `ventas.cierre → comercio`. Queda `ventas/tienda.py ↔ comercio`; moverlo exige acuerdo Sanchez/Axel. |
+  | ARQ-012 | Sin cambios | Restos de migraciones intencionales (`conciliar_local.py`). |
+  | Nuevo (tienda) | Corregido | [servicios.ts](../../../tienda/frontend/src/tienda/servicios.ts): se quitaron las ramas `api` de `confirmarPedido`, `listarPedidos` y `obtenerPedido`, que llamaban a `/api/v1/tienda/pedidos`, inexistente. Los pedidos con número son solo locales; el comentario de cabecera describe el flujo vigente. |
+
+- **Pruebas:**
+  - Contenedor desechable con SQLite y sin montar `foodsave-ml` encima: 344 pasan, 36 omitidas y los 2 fallos previos de HEAD. Incluye las pruebas nuevas `test_ml_runtime.py` (3), `test_limite_de_intentos_fallidos` y `test_clave_publica_solo_con_web_local`.
+  - Tienda: `next build` compila con chequeo de tipos y `npm test` da 13/13.
+  - En vivo: `/salud` ok; `:3000`, `:3101/tienda` y `/tienda/pedidos` responden 200; `0027 (head)`; `MERMA_AUTOMATICA=1`; `PUBLIC_BASE_URL=:3000`.
+  - El límite de intentos no se probó contra la cuenta real, para no bloquearla.
+- **Commit/PR:** cambios locales, sin commit.
+
 ### 30-11-2026 America/Lima — CORS de la tienda limitado a sus rutas (ARQ-003, parte mínima)
 
 - **Autor y responsable:** Max Rojas, con Claude Code. Bloque Tienda; `principal.py` es infraestructura común de Axel Cueva.

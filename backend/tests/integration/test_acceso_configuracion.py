@@ -151,3 +151,24 @@ def test_ruta_ausente_usa_sobre_de_error(cliente: TestClient):
     respuesta = cliente.get("/api/v1/no-existe")
     assert respuesta.status_code == 404
     assert respuesta.json()["error"]["codigo"] == "NO_ENCONTRADO"
+
+
+def test_limite_de_intentos_fallidos(cliente: TestClient):
+    """ARQ-013: 5 fallos en 15 minutos bloquean temporalmente ese correo; un acceso correcto reinicia."""
+    from app.modules.autenticacion import rutas
+
+    rutas.reiniciar_intentos()
+    url = "/api/v1/autenticacion/iniciar-sesion"
+    try:
+        token(cliente, "admin@example.com", "clave-segura-admin")
+        for _ in range(rutas.MAX_FALLOS - 1):
+            assert cliente.post(url, json={"correo": "admin@example.com", "contrasena": "incorrecta"}).status_code == 401
+        token(cliente, "admin@example.com", "clave-segura-admin")  # El acceso correcto reinicia el contador.
+        for _ in range(rutas.MAX_FALLOS):
+            assert cliente.post(url, json={"correo": "ADMIN@example.com", "contrasena": "incorrecta"}).status_code == 401
+        bloqueado = cliente.post(url, json={"correo": "admin@example.com", "contrasena": "clave-segura-admin"})
+        assert bloqueado.status_code == 429
+        assert bloqueado.json()["error"]["codigo"] == "DEMASIADOS_INTENTOS"
+        token(cliente, "operador@example.com", "clave-segura-operador")  # Otro correo no se ve afectado.
+    finally:
+        rutas.reiniciar_intentos()
