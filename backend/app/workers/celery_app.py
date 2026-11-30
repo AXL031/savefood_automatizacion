@@ -39,6 +39,11 @@ celery_app.conf.update(
             "schedule": 600.0,
             "options": {"expires": 600},
         },
+        "revisar-riesgo-excedente": {
+            "task": "foodsave.revisar_riesgo_excedente",
+            "schedule": 600.0,
+            "options": {"expires": 600},
+        },
         "despachar-programaciones-demo": {
             "task": "foodsave.despachar_pendientes",
             "schedule": 30.0,
@@ -106,3 +111,12 @@ def registrar_merma_vencida():
     from app.modules.desperdicio.servicio import registrar_merma_vencida as registrar
     with SessionLocal.begin() as sesion:
         return registrar(sesion).como_dict()
+
+
+@celery_app.task(name="foodsave.revisar_riesgo_excedente", ignore_result=True)
+def revisar_riesgo_excedente():
+    """Avisa los productos cuyo stock no alcanzará a venderse antes de su límite."""
+    from app.core.base_datos import SessionLocal
+    from app.modules.excedentes.servicio import avisar_riesgo_alto
+    with SessionLocal.begin() as sesion:
+        return avisar_riesgo_alto(sesion)
