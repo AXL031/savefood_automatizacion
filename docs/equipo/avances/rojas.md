@@ -7,6 +7,7 @@ Leer [dependencias](../dependencias.md) y [reglas del registro](README.md). Este
 ## Resumen vigente
 
 - **30-11-2026 · Max Rojas con Claude Code, corrección ARQ-001 (frontera Tienda/Ventas/ML):** el cierre del día consolida solo tickets PRESENCIAL; los TIENDA ya no entran a `venta_diaria` (ADR-009 §5). Se retiró `RESERVAS_PENDIENTES`. Cambios locales, sin commit; requiere revisión de Sanchez (Ventas) y Bohorquez (ML). Ver bitácora del 30-11-2026.
+- **30-11-2026 · Max Rojas con Claude Code, T02 (configuración, ARQ-004):** Google real activo en la tienda independiente (`:3101`). El ID va en `tienda/.env` (botón) y en el `.env` de la raíz (verificación). La [guía](../../api/configurar-google-tienda.md) se actualizó al proyecto separado. El primer inicio de sesión con una cuenta real queda pendiente de prueba en el navegador.
 - **21-10-2026 · Max Rojas con Claude Code, T02 (backend real):** inicio de sesión con Google implementado (migración `0019_tienda_clientes`, `/api/v1/tienda/sesion*`). Requiere `GOOGLE_CLIENT_ID` en `.env` ([guía](../../api/configurar-google-tienda.md)); sin él la tienda sigue con login simulado. Catálogo, stock y pedidos siguen de ejemplo.
 - **21-10-2026 · Max Rojas con Claude Code, T02–T05 (interfaz):** tienda del cliente en `/tienda` desde el Figma «PaginaCliente»: inicio, menú, canasta y pago simulado, confirmación y mis pedidos. **Funciona con datos de ejemplo en el navegador**; backend T01–T04 pendiente. Ver bitácora del 21-10-2026.
 - **20-10-2026 · Max Rojas con Claude Code, T01–T05 (diseño):** documentada la tienda del cliente: [ADR-009](../../arquitectura/decisiones/ADR-009-tienda-cliente.md), [contrato](../../api/contrato-tienda.md), ampliación en la guía de alcance, regla de stock en AGENTS.md y tareas en responsabilidades. **Sin código, migración ni pantalla.** Siguiente paso: revisión de Vera/Edu/Axel y luego migración `0019_tienda`.
@@ -18,6 +19,32 @@ Leer [dependencias](../dependencias.md) y [reglas del registro](README.md). Este
 - **Siguiente paso:** revisar los cambios locales y completar CI remoto, reproducción en otra PC y prueba Telegram real autorizada. La instalación habitual ya está actualizada y activa. Cambios locales, sin commit ni publicación.
 
 ## Bitácora
+
+### 30-11-2026 America/Lima — CORS de la tienda limitado a sus rutas (ARQ-003, parte mínima)
+
+- **Autor y responsable:** Max Rojas, con Claude Code. Bloque Tienda; `principal.py` es infraestructura común de Axel Cueva.
+- **Estado:** INTEGRADO en la instalación habitual. La corrección completa (mover la identidad de clientes a la tienda) sigue pendiente de decisión.
+- **Qué cambió:** antes `TIENDA_ORIGIN` estaba permitido por CORS en toda la API de FoodSave. Ahora [principal.py](../../../backend/app/principal.py) usa `CORSPorRuta`: el origen de la tienda solo en `/api/v1/tienda/*`, el del Administrador en toda la API. El resto de la configuración CORS no cambió: sin credenciales, mismos métodos y cabeceras. Documentado en la [guía del módulo](../../../backend/app/modules/tienda/GUIA_DESARROLLO.md).
+- **Pruebas:**
+  - Contenedor desechable con SQLite: `test_tienda_sesion.py` da 9 pasan, con una prueba nueva parametrizada sobre `productos`, `tienda-admin`, `integracion-tienda` y `ventas/tickets`.
+  - Suite completa: 339 pasan, 36 omitidas y los 2 fallos previos que también ocurren en HEAD.
+  - En vivo, tras reconstruir `api`: preflight de `:3101` → 200 en `/tienda/sesion/google` y 400 en `/productos` y `/tienda-admin/productos`. `:3000` → 200 en ambos. La web del Administrador responde 200.
+- **Commit/PR:** cambios locales, sin commit.
+
+### 30-11-2026 America/Lima — Google real en la tienda independiente (ARQ-004)
+
+- **Autor y responsable:** Max Rojas, con Claude Code. Tarea T02 (Tienda).
+- **Estado:** LISTO_PARA_INTEGRAR. La configuración está aplicada; falta probar el inicio de sesión con una cuenta real.
+- **Qué cambió:** la tienda en vivo usaba el login simulado porque `tienda/.env` no existía y su frontend se compilaba sin `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, aunque FoodSave sí tenía el ID. Se creó `tienda/.env` desde `tienda/.env.example`, ignorado por Git, con el mismo `GOOGLE_CLIENT_ID` del `.env` de la raíz. El resto de valores es igual a los que ya usaba el contenedor: modo `ejemplo`, Payme desactivado, tokens vacíos. Se reconstruyó solo `maria-juanita-tienda-frontend`. La [guía de Google](../../api/configurar-google-tienda.md) se reescribió para el proyecto separado: origen `http://localhost:3101`, ID en los dos `.env`, comando de reconstrucción de la tienda y tabla de errores. El usuario confirmó que el origen `:3101` está registrado en Google Cloud.
+- **Pruebas:**
+  - El bundle de la tienda contiene el ID y el script `accounts.google.com/gsi`.
+  - `/tienda`, `/tienda/menu` y `/tienda/carrito` responden 200, y el catálogo sigue en `modo: ejemplo`.
+  - `POST :8000/api/v1/tienda/sesion/google` con `Origin: http://localhost:3101` y un token falso devuelve 401 `GOOGLE_TOKEN_INVALIDO` con `access-control-allow-origin: http://localhost:3101`. Eso confirma que la API tiene el ID y que CORS admite la tienda.
+  - Se verificó en código que el login simulado genera un token local `ejemplo-N` que la API nunca acepta.
+  - No se ejecutó un inicio de sesión con una cuenta real (requiere navegador y usuario de prueba).
+- **Hallazgo nuevo (bajo, sin corregir):** en modo `api`, `servicios.ts` (`confirmarPedido`, `listarPedidos`, `obtenerPedido`) llama a `/api/v1/tienda/pedidos`, que no existe en FoodSave. Solo lo alcanza `/tienda/pedido/<número>` (pedidos heredados del flujo anterior a Payme guardados en `localStorage`), porque el checkout real usa `payme-<id>`. Conviene retirarlo o redirigirlo.
+- **Siguiente paso:** abrir `http://localhost:3101/tienda` → canasta → «Iniciar sesión y confirmar» y entrar con una cuenta de **Usuarios de prueba**.
+- **Commit/PR:** guía modificada en local, sin commit. `tienda/.env` es configuración local y no se versiona.
 
 ### 30-11-2026 America/Lima — Merma automática activada en la instalación habitual
 

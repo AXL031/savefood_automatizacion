@@ -93,3 +93,16 @@ def test_cors_tienda_independiente(cliente):
     ajeno = cliente.options(RUTA + "/google", headers={
         "Origin": "https://ajeno.example", "Access-Control-Request-Method": "POST"})
     assert ajeno.status_code == 400
+
+
+@pytest.mark.parametrize("ruta", ["/api/v1/productos", "/api/v1/tienda-admin/productos",
+                                  "/api/v1/integracion-tienda/stock", "/api/v1/ventas/tickets"])
+def test_cors_tienda_limitado_a_sus_rutas(cliente, ruta):
+    """El origen de la tienda solo vale para /api/v1/tienda/*; el Administrador, en toda la API (ARQ-003)."""
+    tienda = cliente.options(ruta, headers={"Origin": "http://localhost:3101", "Access-Control-Request-Method": "GET"})
+    assert tienda.status_code == 400 and "access-control-allow-origin" not in tienda.headers
+    simple = cliente.get(ruta, headers={"Origin": "http://localhost:3101"})
+    assert "access-control-allow-origin" not in simple.headers
+    admin = cliente.options(ruta, headers={"Origin": "http://localhost:3000", "Access-Control-Request-Method": "GET",
+                                           "Access-Control-Request-Headers": "authorization"})
+    assert admin.status_code == 200 and admin.headers["access-control-allow-origin"] == "http://localhost:3000"

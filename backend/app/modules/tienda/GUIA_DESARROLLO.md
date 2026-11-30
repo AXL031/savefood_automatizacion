@@ -18,6 +18,10 @@
 
 ## Estado
 
+**30-11-2026 · Frontera CORS (auditoría ARQ-003):** el navegador de la tienda independiente (`TIENDA_ORIGIN`, `:3101`) solo puede llamar a `/api/v1/tienda/*` de FoodSave. `CORSPorRuta` en [principal.py](../../principal.py) rechaza ese origen en el resto de la API, incluidos `/api/v1/tienda-admin/*` y `/api/v1/integracion-tienda/*` (esta última es servidor a servidor y no usa CORS). El origen del Administrador (`FRONTEND_ORIGIN`) sigue habilitado en toda la API. Si una ruta nueva para clientes de la tienda necesita navegador, va bajo `/api/v1/tienda/`. Pruebas: `test_cors_tienda_independiente` y `test_cors_tienda_limitado_a_sus_rutas` en `tests/integration/test_tienda_sesion.py`.
+
+**Excepción documentada:** la identidad de clientes (tabla `cliente`) vive en la base de FoodSave, mientras los pagos y pedidos de la tienda viven en su SQLite. Mover la sesión a `tienda/backend` y vincular pedido↔cliente es la corrección completa de ARQ-003. Queda pendiente de decisión con Axel (ADR-010).
+
 **21-10-2026 · T02 implementada:** tabla `cliente` (migración `0019_tienda_clientes`), `POST /api/v1/tienda/sesion/google` y `GET /api/v1/tienda/sesion`. El backend verifica el ID token con las claves públicas de Google (firma RS256, `aud` = `GOOGLE_CLIENT_ID`, emisor, vigencia y `email_verified`), crea o actualiza el cliente por `sub` y emite un token propio con audiencia `tienda` firmado con `TIENDA_JWT_SECRET` (o una clave derivada de `JWT_SECRET`). T01, T03, T04 y T05 siguen pendientes.
 
 | Archivo | Uso |
