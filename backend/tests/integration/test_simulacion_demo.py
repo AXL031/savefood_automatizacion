@@ -226,6 +226,11 @@ def test_administrador_fijo_por_defecto_puede_iniciar_sesion(entorno, monkeypatc
     monkeypatch.delenv("SIMULACION_ADMIN_CLAVE", raising=False)
     http, sesiones, _, _, _ = entorno
 
+    # Fuera de la demostración nunca se crea la cuenta de clave pública.
+    monkeypatch.setenv("SIMULACION_HABILITADA", "0")
+    with sesiones.begin() as s:
+        assert servicio.administrador_demo(s) is False
+    monkeypatch.setenv("SIMULACION_HABILITADA", "1")
     with sesiones.begin() as s:
         assert servicio.administrador_demo(s) is True
         assert servicio.administrador_demo(s) is False

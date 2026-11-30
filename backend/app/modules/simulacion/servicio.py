@@ -131,8 +131,15 @@ ADMIN_CLAVE_DEFECTO = "FoodSaveDemo2026!"
 
 
 def administrador_demo(s: Session) -> bool:
-    """Crea el administrador fijo de demostración si aún no existe."""
+    """Crea el administrador fijo de demostración si aún no existe.
+
+    Solo en la instalación de demostración (SIMULACION_HABILITADA=1): la clave por defecto es
+    pública en el repositorio, así que nunca se crea en la instalación habitual ni en un despliegue.
+    """
     from pwdlib import PasswordHash
+
+    if not habilitada():
+        return False
 
     correo = (os.getenv("SIMULACION_ADMIN_CORREO") or ADMIN_CORREO_DEFECTO).strip().lower()
     clave = os.getenv("SIMULACION_ADMIN_CLAVE") or ADMIN_CLAVE_DEFECTO

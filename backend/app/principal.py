@@ -1,3 +1,4 @@
+import logging
 import os
 from contextlib import asynccontextmanager
 
@@ -38,7 +39,9 @@ from app.modules.simulacion.rutas import router as simulacion_router
 
 @asynccontextmanager
 async def _ciclo_vida(_app: FastAPI):
-    if not os.getenv("PYTEST_CURRENT_TEST"):
+    from app.modules.simulacion.servicio import habilitada
+
+    if habilitada() and not os.getenv("PYTEST_CURRENT_TEST"):
         try:
             from app.modules.autenticacion.modelos import Usuario
             from app.modules.simulacion.servicio import administrador_demo
@@ -49,8 +52,8 @@ async def _ciclo_vida(_app: FastAPI):
                 )
                 if not hay_admin:
                     administrador_demo(sesion)
-        except Exception:
-            pass
+        except Exception:  # noqa: BLE001 - la API arranca igual; el simulador reintenta al preparar
+            logging.getLogger("foodsave.simulacion").exception("No se pudo crear el administrador de demostración")
     yield
 
 
