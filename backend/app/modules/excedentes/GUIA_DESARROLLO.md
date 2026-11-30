@@ -1,40 +1,32 @@
-# Guía de desarrollo — Excedentes intradía
+# Guía de desarrollo — Riesgo de excedentes
 
 **Carpeta:** `backend/app/modules/excedentes`.
 
-**Responsable:** Leonardo Vera. Custodia documental de una función posterior.
+**Responsable:** Leonardo Vera. Implementado en el cierre final por coordinación de Kevin Bohorquez.
 
-**Bloque:** Inventario por lotes y promociones sugeridas.
+**Bloque:** Inventario por lotes, promociones, merma y excedentes.
 
 ## Leer antes de trabajar
 
 - [Instrucciones para IA](../../../../AGENTS.md).
 - [Reparto vigente y criterios de entrega](../../../../docs/equipo/responsabilidades.md).
-- [Dependencias entre integrantes](../../../../docs/equipo/dependencias.md).
-- [Alcance de la demo](../../../../docs/guia-inicio-desarrollo.md).
+- [Contrato](../../../../docs/api/contrato-excedentes.md).
 
-## Punto de partida
+## Estado
 
-La carpeta contiene documentación o estructura de destino; su existencia no declara API, página o servicio implementado. Consultar el resumen vigente de [Leonardo Vera](../../../../docs/equipo/avances/vera.md) para el último estado.
+Implementado sin tablas propias: el riesgo se calcula al consultar desde lotes, reservas, pronósticos y ventas. Beat ejecuta `foodsave.revisar_riesgo_excedente` cada 10 minutos y deja un aviso por producto y día con riesgo ALTO.
 
-## Alcance de esta carpeta
+## Trabajo en esta carpeta
 
-La demo usa una regla de promoción por lote; no predice ventas restantes del día.
+1. No cambiar stock ni planes desde este módulo: solo lee y avisa.
+2. Mantener la simulación FEFO en `simular_fefo`; probarla con casos pequeños.
+3. El orden de fuentes de demanda es contractual: pronóstico, historial de 7 días, tickets de 7 días.
+4. Pruebas: `backend/tests/integration/test_excedentes_riesgo.py`.
 
-## Trabajo permitido en esta etapa
+## Contrato
 
-1. Mantener referencia y guía alineadas con el alcance.
-2. No crear rutas, tablas o acciones operativas por la sola existencia de este directorio.
-3. Si se amplía el alcance, actualizar contrato, reparto y dependencias antes de implementar.
-
-## Contrato necesario al ampliar
-
-Acordar datos intradía, definición de excedente y frecuencia de evaluación; el CatBoost diario no resuelve este problema. Dependencias previstas: Inventario/promociones de Vera y ventas de Edu.
-
-## Criterio de entrega actual
-
-La función se presenta como futura/no implementada y no altera datos ni expone un éxito ficticio. El trabajo futuro no se suma a la carga de la demo.
+`GET /api/v1/excedentes/riesgo?fecha` y `POST /api/v1/excedentes/revisar`.
 
 ## Documentar el avance y entregar al siguiente
 
-Al finalizar un avance significativo, actualizar [el registro del responsable](../../../../docs/equipo/avances/vera.md) siguiendo [la plantilla](../../../../docs/equipo/avances/README.md): resumen vigente, tarea, comportamiento disponible, contrato/ejemplo, archivos clave, pruebas, bloqueos y próximo consumidor. En carpetas compartidas, el autor del dominio registra en su propio archivo y enlaza la coordinación. Actualizar esta guía y el contrato si cambian. No dejar el único resumen en el chat.
+Al cambiar este bloque, actualizar [el registro de avance](../../../../docs/equipo/avances/bohorquez.md), el contrato y esta guía. No dejar el único resumen en el chat.

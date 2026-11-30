@@ -26,7 +26,7 @@ El arranque Windows de la raíz pertenece a A04: [iniciar-foodsave.cmd](../../in
 | `backend/app/modules/automatizaciones` | Axel Cueva | Demo · Programaciones, ejecuciones e intentos | [Abrir](../../backend/app/modules/automatizaciones/GUIA_DESARROLLO.md) |
 | `backend/app/modules/compras` | Leonardo Aguirre | Demo · Pedidos, aprobación y envío | [Abrir](../../backend/app/modules/compras/GUIA_DESARROLLO.md) |
 | `backend/app/modules/desperdicio` | Leonardo Vera | Implementado | [Abrir](../../backend/app/modules/desperdicio/GUIA_DESARROLLO.md) |
-| `backend/app/modules/excedentes` | Leonardo Vera | Futuro; custodia | [Abrir](../../backend/app/modules/excedentes/GUIA_DESARROLLO.md) |
+| `backend/app/modules/excedentes` | Leonardo Vera | Implementado | [Abrir](../../backend/app/modules/excedentes/GUIA_DESARROLLO.md) |
 | `backend/app/modules/informes` | Kevin Bohorquez | K04; reportes de lectura | [Abrir](../../backend/app/modules/informes/GUIA_DESARROLLO.md) |
 | `backend/app/modules/ingredientes` | Max Rojas | Demo · Ingredientes y unidades | [Abrir](../../backend/app/modules/ingredientes/GUIA_DESARROLLO.md) |
 | `backend/app/modules/inicializacion` | Edu Sanchez | Demo · Asistente y primera carga | [Abrir](../../backend/app/modules/inicializacion/GUIA_DESARROLLO.md) |
@@ -85,7 +85,7 @@ El arranque Windows de la raíz pertenece a A04: [iniciar-foodsave.cmd](../../in
 | `frontend/src/app/como-funciona` | Edu Sanchez | Demo · Infografía del flujo | [Abrir](../../frontend/src/app/como-funciona/GUIA_DESARROLLO.md) |
 | `frontend/src/app/configuracion` | Axel Cueva | Demo · Negocio y configuración | [Abrir](../../frontend/src/app/configuracion/GUIA_DESARROLLO.md) |
 | `frontend/src/app/desperdicio` | Leonardo Vera | Implementado | [Abrir](../../frontend/src/app/desperdicio/GUIA_DESARROLLO.md) |
-| `frontend/src/app/excedentes` | Leonardo Vera | Futuro; custodia | [Abrir](../../frontend/src/app/excedentes/GUIA_DESARROLLO.md) |
+| `frontend/src/app/excedentes` | Leonardo Vera | Implementado | [Abrir](../../frontend/src/app/excedentes/GUIA_DESARROLLO.md) |
 | `frontend/src/app/informes` | Kevin Bohorquez | K04; reportes de lectura | [Abrir](../../frontend/src/app/informes/GUIA_DESARROLLO.md) |
 | `frontend/src/app/ingredientes` | Max Rojas | Demo · Ingredientes y unidades | [Abrir](../../frontend/src/app/ingredientes/GUIA_DESARROLLO.md) |
 | `frontend/src/app/inicializacion` | Edu Sanchez | Demo · Asistente y primera carga | [Abrir](../../frontend/src/app/inicializacion/GUIA_DESARROLLO.md) |
@@ -116,7 +116,7 @@ El arranque Windows de la raíz pertenece a A04: [iniciar-foodsave.cmd](../../in
 | `frontend/src/features/automatizaciones` | Axel Cueva | Demo · Programaciones, ejecuciones e intentos | [Abrir](../../frontend/src/features/automatizaciones/GUIA_DESARROLLO.md) |
 | `frontend/src/features/compras` | Leonardo Aguirre | Demo · Pedidos, aprobación y envío | [Abrir](../../frontend/src/features/compras/GUIA_DESARROLLO.md) |
 | `frontend/src/features/desperdicio` | Leonardo Vera | Implementado | [Abrir](../../frontend/src/features/desperdicio/GUIA_DESARROLLO.md) |
-| `frontend/src/features/excedentes` | Leonardo Vera | Futuro; custodia | [Abrir](../../frontend/src/features/excedentes/GUIA_DESARROLLO.md) |
+| `frontend/src/features/excedentes` | Leonardo Vera | Implementado | [Abrir](../../frontend/src/features/excedentes/GUIA_DESARROLLO.md) |
 | `frontend/src/features/ingredientes` | Max Rojas | Demo · Ingredientes y unidades | [Abrir](../../frontend/src/features/ingredientes/GUIA_DESARROLLO.md) |
 | `frontend/src/features/inicializacion` | Edu Sanchez | Demo · Asistente y primera carga | [Abrir](../../frontend/src/features/inicializacion/GUIA_DESARROLLO.md) |
 | `frontend/src/features/inventario` | Leonardo Vera | Demo · Inventario por lotes y movimientos | [Abrir](../../frontend/src/features/inventario/GUIA_DESARROLLO.md) |
