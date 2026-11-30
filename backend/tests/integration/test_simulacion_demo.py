@@ -219,3 +219,25 @@ def test_ajustar_pausa_e_intensidad_y_permisos(entorno, monkeypatch):
     r2 = http.patch("/api/v1/simulacion", headers=admin, json={"pausada": False})
     assert r2.status_code == 200
     assert r2.json()["datos"]["pausada"] is False
+
+
+def test_administrador_fijo_por_defecto_puede_iniciar_sesion(entorno, monkeypatch):
+    monkeypatch.delenv("SIMULACION_ADMIN_CORREO", raising=False)
+    monkeypatch.delenv("SIMULACION_ADMIN_CLAVE", raising=False)
+    http, sesiones, _, _, _ = entorno
+
+    with sesiones.begin() as s:
+        assert servicio.administrador_demo(s) is True
+        assert servicio.administrador_demo(s) is False
+
+    login = http.post(
+        "/api/v1/autenticacion/iniciar-sesion",
+        json={"correo": servicio.ADMIN_CORREO_DEFECTO, "contrasena": servicio.ADMIN_CLAVE_DEFECTO},
+    )
+    assert login.status_code == 200, login.text
+    perfil = http.get(
+        "/api/v1/autenticacion/mi-perfil",
+        headers={"Authorization": f"Bearer {login.json()['datos']['token_acceso']}"},
+    )
+    assert perfil.status_code == 200
+    assert perfil.json()["datos"]["rol"] == "ADMINISTRADOR"

@@ -1,10 +1,11 @@
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
+from sqlalchemy import select, text
 
-from app.core.base_datos import engine
+from app.core.base_datos import SessionLocal, engine
 from app.core.errores import configurar_errores
 from app.modules.autenticacion.rutas import router as autenticacion_router
 from app.modules.autenticacion.usuarios import router as usuarios_router
@@ -35,7 +36,25 @@ from app.modules.produccion.rutas import router as produccion_router
 from app.modules.notificaciones.rutas import router as notificaciones_router
 from app.modules.simulacion.rutas import router as simulacion_router
 
-app = FastAPI(title="FoodSave API", version="0.1.0")
+@asynccontextmanager
+async def _ciclo_vida(_app: FastAPI):
+    if not os.getenv("PYTEST_CURRENT_TEST"):
+        try:
+            from app.modules.autenticacion.modelos import Usuario
+            from app.modules.simulacion.servicio import administrador_demo
+
+            with SessionLocal.begin() as sesion:
+                hay_admin = sesion.scalar(
+                    select(Usuario.id).where(Usuario.rol == "ADMINISTRADOR", Usuario.activo.is_(True)).limit(1)
+                )
+                if not hay_admin:
+                    administrador_demo(sesion)
+        except Exception:
+            pass
+    yield
+
+
+app = FastAPI(title="FoodSave API", version="0.1.0", lifespan=_ciclo_vida)
 
 configurar_errores(app)
 

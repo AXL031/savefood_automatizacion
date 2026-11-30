@@ -126,12 +126,16 @@ def estado(s: Session) -> EstadoSimulacion:
     return est
 
 
+ADMIN_CORREO_DEFECTO = "admin@foodsave.pe"
+ADMIN_CLAVE_DEFECTO = "FoodSaveDemo2026!"
+
+
 def administrador_demo(s: Session) -> bool:
-    """Crea el administrador de la demostración desde SIMULACION_ADMIN_CORREO y SIMULACION_ADMIN_CLAVE."""
+    """Crea el administrador fijo de demostración si aún no existe."""
     from pwdlib import PasswordHash
 
-    correo = os.getenv("SIMULACION_ADMIN_CORREO", "").strip().lower()
-    clave = os.getenv("SIMULACION_ADMIN_CLAVE", "")
+    correo = (os.getenv("SIMULACION_ADMIN_CORREO") or ADMIN_CORREO_DEFECTO).strip().lower()
+    clave = os.getenv("SIMULACION_ADMIN_CLAVE") or ADMIN_CLAVE_DEFECTO
     if not correo or len(clave) < 12:
         return False
     if s.scalar(select(Usuario.id).where(func.lower(Usuario.correo) == correo)):
