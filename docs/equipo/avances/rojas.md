@@ -19,6 +19,16 @@ Leer [dependencias](../dependencias.md) y [reglas del registro](README.md). Este
 
 ## Bitácora
 
+### 30-11-2026 America/Lima — Instalación habitual reconstruida hasta HEAD (ARQ-002)
+
+- **Autor y responsable:** Max Rojas, con Claude Code, a pedido expreso del usuario. Infraestructura de Axel Cueva.
+- **Estado:** INTEGRADO en la instalación habitual (puertos 3000 y 8000).
+- **Qué cambió:** la instalación viva corría una imagen anterior a HEAD: base en `0024_comercio_tienda`, sin el módulo `simulacion`. Se reconstruyó con `MERMA_AUTOMATICA=0 docker compose up -d --build`. Ahora `alembic current` = `0027_simulacion_demo (head)`, `alembic check` sin diferencias, API `/salud` ok, frontend 200 y tareas beat/worker ejecutándose sin errores. La imagen incluye los cambios locales de ARQ-001, que siguen sin commit.
+- **Respaldo previo:** `pg_dump -Fc` en `C:\Users\Usuario\respaldos-foodsave\foodsave-pre-ARQ002-20261130-024342.dump` (datos de 56 tablas, verificado con `pg_restore -l`). Para volver: restaurar ese dump y reconstruir desde el commit `17fc60e`.
+- **Datos:** se conservan los 5 lotes de producto (58 unidades, todos vencidos), `registro_merma` = 0 y los usuarios intactos. La merma automática quedó desactivada solo en el worker, porque se pasó por la línea de comandos: un `docker compose up` posterior sin esa variable la reactiva y daría de baja esas 58 unidades. Hay que decidir si se fija `MERMA_AUTOMATICA=0` en `.env` o si se registra la merma.
+- **No afectado:** la tienda (proyecto `maria-juanita-tienda`), los volúmenes `postgres_data`, `model_artifacts` y `telegram_secrets`, y `.env`.
+- **Commit/PR:** sin commit (operación de entorno).
+
 ### 30-11-2026 America/Lima — Ventas de tienda fuera del historial del modelo (ARQ-001)
 
 - **Autor y responsable:** Max Rojas, con Claude Code. Frontera del bloque Tienda con Ventas (Edu Sanchez) y ML (Kevin Bohorquez); coordinación de Axel Cueva (A04).
