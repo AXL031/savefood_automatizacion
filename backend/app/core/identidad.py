@@ -1,6 +1,7 @@
 """Dependencias públicas de identidad y autorización."""
 
 import os
+from datetime import datetime, timedelta, timezone
 
 import jwt
 from fastapi import Depends, status
@@ -12,6 +13,24 @@ from app.core.errores import ErrorAPI
 from app.modules.autenticacion.modelos import Usuario
 
 seguridad = HTTPBearer(auto_error=False)
+
+
+def sesion_revocada(validas_desde: datetime | None, iat) -> bool:
+    """FUN-007: un token emitido antes del último cierre de sesión ya no vale (granularidad de 1 s)."""
+    if validas_desde is None:
+        return False
+    if validas_desde.tzinfo is None:
+        validas_desde = validas_desde.replace(tzinfo=timezone.utc)
+    try:
+        emitido = int(iat)
+    except (TypeError, ValueError):
+        return True  # Token sin `iat` (anterior a 0028): no se puede probar que sea posterior.
+    return emitido < int(validas_desde.timestamp())
+
+
+def cerrar_sesiones(titular) -> None:
+    """Revoca todas las sesiones vigentes del titular (usuario o cliente). No confirma."""
+    titular.sesiones_validas_desde = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(seconds=1)
 
 
 def identidad_actual(
@@ -28,6 +47,8 @@ def identidad_actual(
     usuario = sesion.get(Usuario, usuario_id)
     if not usuario or not usuario.activo:
         raise ErrorAPI(status.HTTP_401_UNAUTHORIZED, "USUARIO_NO_DISPONIBLE", "Usuario no disponible")
+    if sesion_revocada(usuario.sesiones_validas_desde, payload.get("iat")):
+        raise ErrorAPI(status.HTTP_401_UNAUTHORIZED, "SESION_CERRADA", "La sesión se cerró. Vuelve a iniciar sesión.")
     return usuario
 
 

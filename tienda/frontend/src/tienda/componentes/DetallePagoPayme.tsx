@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { leerPagoPayme, referenciasPayme, verificarPagoPayme, recuperarPagoPendiente, sincronizarVentaPayme, type PagoPayme } from "../payme";
+import { comprasDeMiCuenta, leerPagoPayme, referenciasPayme, verificarPagoPayme, recuperarPagoPendiente, sincronizarVentaPayme, type PagoPayme } from "../payme";
 import { ResumenPagoPayme } from "./PagoPayme";
 import { soles } from "../dinero";
 
@@ -43,5 +43,26 @@ export function PagosPaymeGuardados() {
     {!referencias.length && <p>Aún no has iniciado pagos con Payme.</p>}
     {error && <p className="t-error" role="alert">{error}</p>}
     {referencias.map(r => <article className="t-compra-guardada" key={r.id}><Link href={`/tienda/pedido/payme-${r.id}`}>{r.comercial?.ticket?.numero ?? `Operación ${r.operacion}`}</Link><strong>{soles(r.total)}</strong><span>Pago: {r.estado.toLowerCase()}</span><span>{r.comercial?.estado === "REGISTRADA" ? "Compra registrada" : r.comercial?.origen === "FOODSAVE" ? `Compra: ${r.comercial.estado.toLowerCase().replaceAll("_", " ")}` : "Catálogo de ejemplo · sin venta"}</span></article>)}
+  </section>;
+}
+
+
+/** FUN-006: compras vinculadas a la cuenta de Google (cualquier dispositivo). Sin sesión real no se muestra. */
+export function ComprasDeMiCuenta() {
+  const [compras, setCompras] = useState<PagoPayme[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const control = new AbortController();
+    const consulta = comprasDeMiCuenta(control.signal);
+    if (!consulta) return;
+    consulta.then(setCompras).catch((e: unknown) => { if (!control.signal.aborted) setError(e instanceof Error ? e.message : "No se pudieron cargar tus compras."); });
+    return () => control.abort();
+  }, []);
+  if (compras === null && !error) return null;
+  return <section className="t-payme-historial"><h2>Compras de tu cuenta</h2>
+    <p>Las operaciones que iniciaste con tu sesión de Google, desde cualquier dispositivo.</p>
+    {error && <p className="t-error" role="alert">{error}</p>}
+    {compras && !compras.length && <p>Todavía no hay compras vinculadas a tu cuenta.</p>}
+    {compras?.map(p => <article className="t-compra-guardada" key={p.id}><span>{p.comercial?.ticket?.numero ?? `Operación ${p.operacion}`}</span><strong>{soles(p.total)}</strong><span>Pago: {p.estado.toLowerCase()}</span><span>{new Date(p.creado_en).toLocaleDateString("es-PE")}</span></article>)}
   </section>;
 }

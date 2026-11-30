@@ -41,3 +41,13 @@ def sesion_google(entrada: EntradaGoogle, verificar: VerificadorGoogle = Depends
 @router.get("/sesion")
 def sesion_actual(cliente: ClienteTienda = Depends(cliente_actual)):
     return {"datos": _cliente(cliente)}
+
+
+@router.post("/sesion/cerrar")
+def cerrar_sesion(cliente: ClienteTienda = Depends(cliente_actual), sesion: Session = Depends(obtener_sesion)):
+    """FUN-007: revoca en el servidor todas las sesiones del cliente (todos sus dispositivos)."""
+    from app.core.identidad import cerrar_sesiones
+
+    cerrar_sesiones(sesion.merge(cliente))
+    sesion.commit()
+    return {"datos": {"cerrada": True}}

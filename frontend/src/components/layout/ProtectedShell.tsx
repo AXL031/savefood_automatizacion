@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { obtenerNegocio, obtenerPerfil } from "@/services/autenticacion";
+import { cerrarSesionServidor, obtenerNegocio, obtenerPerfil } from "@/services/autenticacion";
 import { borrarToken, leerToken } from "@/services/sesion";
 import type { Negocio, Perfil } from "@/types/autenticacion";
 import { HttpError } from "@/services/http";
@@ -146,6 +146,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const esAdmin = perfil.rol === "ADMINISTRADOR";
 
   function cerrarSesion() {
+    if (token) void cerrarSesionServidor(token).catch(() => undefined);
     borrarToken();
     setToken(null); setPerfil(null); setNegocio(null);
     router.replace("/iniciar-sesion");

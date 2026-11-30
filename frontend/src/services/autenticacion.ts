@@ -8,6 +8,11 @@ export function iniciarSesion(correo: string, contrasena: string): Promise<Sesio
   });
 }
 
+/** FUN-007: revoca en el servidor todas las sesiones del usuario. Best effort: el cierre local ocurre igual. */
+export function cerrarSesionServidor(token: string): Promise<{ cerrada: boolean }> {
+  return solicitar<{ cerrada: boolean }>("/autenticacion/cerrar-sesion", { method: "POST", token });
+}
+
 export function obtenerPerfil(token: string, signal?: AbortSignal): Promise<Perfil> {
   return solicitar<Perfil>("/autenticacion/mi-perfil", { token, signal });
 }

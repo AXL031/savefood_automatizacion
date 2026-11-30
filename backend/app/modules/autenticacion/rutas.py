@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.base_datos import obtener_sesion
 from app.core.errores import ErrorAPI
-from app.core.identidad import identidad_actual
+from app.core.identidad import cerrar_sesiones, identidad_actual
 from app.modules.autenticacion.modelos import Usuario
 
 router = APIRouter(prefix="/autenticacion", tags=["autenticacion"])
@@ -68,9 +68,19 @@ def iniciar_sesion(datos: Credenciales, sesion: Session = Depends(obtener_sesion
         raise ErrorAPI(status.HTTP_401_UNAUTHORIZED, "CREDENCIALES_INVALIDAS", "Credenciales inválidas")
     with _candado:
         _fallos.pop(correo, None)
-    expira = datetime.now(timezone.utc) + timedelta(minutes=30)
-    token = jwt.encode({"sub": str(usuario.id), "exp": expira}, os.environ["JWT_SECRET"], algorithm="HS256")
+    emitido = datetime.now(timezone.utc)
+    expira = emitido + timedelta(minutes=30)
+    token = jwt.encode({"sub": str(usuario.id), "iat": int(emitido.timestamp()), "exp": expira},
+                       os.environ["JWT_SECRET"], algorithm="HS256")
     return {"datos": {"token_acceso": token, "tipo": "bearer", "expira_en": expira.isoformat()}}
+
+
+@router.post("/cerrar-sesion")
+def cerrar_sesion(usuario: Usuario = Depends(identidad_actual), sesion: Session = Depends(obtener_sesion)):
+    """FUN-007: revoca en el servidor todas las sesiones del usuario (todos sus dispositivos)."""
+    cerrar_sesiones(sesion.merge(usuario))
+    sesion.commit()
+    return {"datos": {"cerrada": True}}
 
 
 @router.get("/mi-perfil")

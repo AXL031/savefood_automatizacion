@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useTienda } from "../contexto";
-import { DATOS_COMERCIO } from "../servicios";
+import { DATOS_COMERCIO, cerrarSesionCliente } from "../servicios";
 import { Icono, IconoArchivo } from "./Iconos";
 import { LogoTienda } from "./LogoTienda";
 
@@ -72,7 +72,7 @@ export function Encabezado() {
               <div className="t-menu-cuenta" role="menu">
                 <p><strong>{sesion.cliente.nombre}</strong><span>{sesion.cliente.correo}</span></p>
                 <Link role="menuitem" href="/tienda/pedidos" onClick={() => setMenuCuenta(false)}><Icono nombre="bolsa" />Mis compras y pagos</Link>
-                <button role="menuitem" type="button" onClick={() => { guardarSesion(null); setMenuCuenta(false); }}><Icono nombre="salir" />Cerrar sesión</button>
+                <button role="menuitem" type="button" onClick={() => { if (sesion) void cerrarSesionCliente(sesion.token); guardarSesion(null); setMenuCuenta(false); }}><Icono nombre="salir" />Cerrar sesión</button>
               </div>
             ) : null}
           </div>

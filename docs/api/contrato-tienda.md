@@ -32,6 +32,7 @@
 |---|---|---|
 | `POST /api/v1/tienda/sesion/google` | Público | Recibe `{"id_token"}` de Google Identity Services. Verifica firma, `aud = GOOGLE_CLIENT_ID`, emisor, expiración y `email_verified`. Crea o actualiza el cliente por `google_sub`. Devuelve `{"token", "cliente": {id, correo, nombre}}`. |
 | `GET /api/v1/tienda/sesion` | Cliente | Datos del cliente actual. |
+| `POST /api/v1/tienda/sesion/cerrar` | Cliente | FUN-007: revoca en el servidor todos los tokens del cliente (`cliente.sesiones_validas_desde`, migración 0028). Desde ese momento devuelven `401 SESION_CERRADA`. |
 
 - El token de cliente es un JWT propio con `aud = "tienda"`, `sub = cliente_id` y expiración de 8 horas. Las rutas `/tienda/*` protegidas solo aceptan esa audiencia; las rutas administrativas lo rechazan con `401`.
 - Se acepta cualquier cuenta de Google con correo verificado (Gmail o Workspace). Un cliente desactivado por un administrador recibe `403 CLIENTE_INACTIVO`.

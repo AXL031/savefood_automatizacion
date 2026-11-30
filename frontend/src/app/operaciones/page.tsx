@@ -12,7 +12,7 @@ type Pedido = { id: number; proveedor: { nombre: string }; estado: string; respu
 type Config = { reloj: "ACTUAL" | "ESCENARIO"; fecha_escenario: string | null; hora_escenario: string; producto_ids: number[]; habilitada: boolean };
 type Resumen = { fecha_operativa: string; productos: Producto[]; planes: Plan[]; pedidos: Pedido[]; configuracion: Config;
   promociones: { id: number; lote_id: number; estado: string; descuento: number | null; motivo: string; fecha: string }[];
-  registros: { id: number; tipo: string; fecha: string; plan_id: number | null }[] };
+  registros: { id: number; tipo: string; fecha: string; plan_id: number | null; resultado?: { anulacion?: { motivo: string } } }[] };
 type Ejecutar = (ruta: string, body: unknown, method?: "POST" | "PUT") => Promise<boolean>;
 type EnvioPendiente = { ruta: string; body: unknown; method: "POST" | "PUT" };
 
@@ -92,7 +92,7 @@ function Contenido({ contexto }: { contexto: ContextoSesion }) {
       
       {tab === "Configuración" && <Configuracion datos={datos} ejecutar={ejecutar} />}
     </fieldset>
-    <details className="card"><summary>Últimas operaciones</summary><div className="table-scroll"><table><thead><tr><th>Registro</th><th>Tipo</th><th>Fecha</th><th>Plan</th></tr></thead><tbody>{datos.registros.map(r => <tr key={r.id}><td>#{r.id}</td><td>{r.tipo.replaceAll("_", " ")}</td><td>{r.fecha}</td><td>{r.plan_id ? `#${r.plan_id}` : "—"}</td></tr>)}</tbody></table></div></details>
+    <details className="card"><summary>Últimas operaciones</summary><div className="table-scroll"><table><thead><tr><th>Registro</th><th>Tipo</th><th>Fecha</th><th>Plan</th><th>Estado</th></tr></thead><tbody>{datos.registros.map(r => <tr key={r.id}><td>#{r.id}</td><td>{r.tipo.replaceAll("_", " ")}</td><td>{r.fecha}</td><td>{r.plan_id ? `#${r.plan_id}` : "—"}</td><td>{r.resultado?.anulacion ? <span title={r.resultado.anulacion.motivo}>Anulada</span> : admin && r.tipo === "PRODUCCION" ? <button className="button-secondary" onClick={() => { const motivo = window.prompt("Motivo de la anulación (se devuelven los insumos y se retira el lote si no tuvo ventas ni mermas):"); if (motivo && motivo.trim().length >= 5) void ejecutar(`/operaciones/producciones/${r.id}/anular`, { motivo: motivo.trim() }); else if (motivo !== null) setError("El motivo necesita al menos 5 caracteres."); }}>Anular</button> : "Vigente"}</td></tr>)}</tbody></table></div></details>
   </>;
 }
 

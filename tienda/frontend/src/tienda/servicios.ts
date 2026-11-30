@@ -196,6 +196,12 @@ export async function iniciarSesionEjemplo(correo: string, nombre: string): Prom
 }
 
 /** Siempre usa la API real (T02), también cuando el catálogo está en modo ejemplo. */
+/** FUN-007: revoca el token del cliente en el servidor. Sin token real (modo simulado) no llama. */
+export async function cerrarSesionCliente(token: string): Promise<void> {
+  if (token.startsWith("ejemplo-")) return;
+  try { await solicitar("/sesion/cerrar", { method: "POST", token }); } catch { /* el cierre local ocurre igual */ }
+}
+
 export async function iniciarSesionGoogle(idToken: string): Promise<{ token: string; cliente: ClienteTienda }> {
   return solicitar("/sesion/google", { method: "POST", body: { id_token: idToken } });
 }

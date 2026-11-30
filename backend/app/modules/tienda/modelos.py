@@ -19,3 +19,5 @@ class ClienteTienda(Base):
     activo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     creado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
     ultimo_acceso_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    # FUN-007: tokens con `iat` anterior quedan revocados (cerrar sesión). Migración 0028.
+    sesiones_validas_desde: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

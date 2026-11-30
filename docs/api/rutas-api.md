@@ -55,6 +55,8 @@ Base `/api/v1`, salvo `/salud`. **La primera tabla está implementada**; las rut
 | `POST /inicializacion/reintentar-preparacion` | Administrador; 202, sin archivos, preparación/evaluación idempotente |
 | `POST /inicializacion/confirmar` | Administrador; carga completa con recetas e inventario reales |
 | `GET /productos` | Bearer; consulta el catálogo |
+| `POST /productos` | Administrador; alta manual `{codigo, nombre}` después de la carga inicial (`409 CARGA_INICIAL_PENDIENTE`, `CODIGO_DUPLICADO`). Sin SKU y con `demostrar=false` (FUN-003). |
+| `PATCH /productos/{id}` | Administrador; `{nombre?, activo?}`. El código no se edita. Desactivar con reservas de tienda activas da `409 PRODUCTO_CON_RESERVAS`. |
 | `GET /ventas/catalogo` | Bearer; productos/precios/stock vendible |
 | `PUT /ventas/precios/{producto_id}` | Administrador; precio versionado |
 | `POST /ventas/cotizaciones`, `POST /ventas/tickets` | Bearer; caja presencial idempotente |

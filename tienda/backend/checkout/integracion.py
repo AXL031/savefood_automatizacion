@@ -47,6 +47,26 @@ def foodsave(ruta,metodo='GET',cuerpo=None):
     return datos['datos']
 
 
+def cliente_de_sesion(token: str) -> dict | None:
+    """FUN-006: valida el token del cliente con FoodSave (solo HTTP). None si no hay sesión válida.
+
+    Nunca bloquea la compra: ante error o token inválido el pago sigue como invitado.
+    """
+    token = (token or '').strip()
+    base = os.getenv('FOODSAVE_API_INTERNA_URL', '').rstrip('/')
+    if not token or len(token) > 4096 or token.startswith('ejemplo-') or not base.startswith(('http://', 'https://')):
+        return None
+    try:
+        with httpx.Client(timeout=5, follow_redirects=False) as cliente:
+            r = cliente.get(base + '/api/v1/tienda/sesion', headers={'Authorization': 'Bearer ' + token})
+        if r.status_code != 200 or len(r.content) > 10_000:
+            return None
+        datos = r.json().get('datos') or {}
+        return {'id': int(datos['id']), 'correo': str(datos.get('correo', ''))} if datos.get('id') else None
+    except (httpx.RequestError, ValueError, KeyError, TypeError):
+        return None
+
+
 def autorizar_publicacion(authorization:str=Header(default='')):
     esperado=os.getenv('FOODSAVE_PUBLICACION_TOKEN','')
     if len(esperado)<32:raise ErrorAPI(503,'PUBLICACION_NO_CONFIGURADA','La recepción del catálogo no está configurada.')

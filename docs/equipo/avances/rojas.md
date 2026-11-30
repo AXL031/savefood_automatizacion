@@ -20,6 +20,26 @@ Leer [dependencias](../dependencias.md) y [reglas del registro](README.md). Este
 
 ## Bitácora
 
+### 30-11-2026 America/Lima — Auditoría funcional: FUN-003 a FUN-008
+
+- **Autor y responsable:** Max Rojas, con Claude Code, a pedido del usuario. Toca Productos e Inicialización (Sanchez), Producción e Inventario (Cueva/Vera), Acceso (Cueva), ML (Bohorquez) y Tienda (Rojas), con cambios localizados.
+- **Estado:** INTEGRADO en la instalación habitual. FoodSave y la tienda se reconstruyeron; la base viva pasó a `0028_sesiones_revocables`, con respaldo previo `C:\Users\Usuario\respaldos-foodsave\foodsave-pre-0028-20261130-043408.dump` (60 tablas).
+- **Qué cambió, por hallazgo:**
+  - **FUN-003 (alta manual de productos, T01):** `POST /productos` y `PATCH /productos/{id}`, solo administrador; servicio en [productos/servicio.py](../../../backend/app/modules/productos/servicio.py). El código es único e inmutable y el producto nace con `demostrar=false` y sin SKU (no se pronostica). Exige la carga inicial terminada (`CARGA_INICIAL_PENDIENTE`), porque la primera carga compara el catálogo completo. No permite desactivar con reservas de tienda activas (`PRODUCTO_CON_RESERVAS`). La pantalla [Productos](../../../frontend/src/app/productos/page.tsx) permite registrar y editar (nombre y estado).
+  - **FUN-004 (anular tanda):** `POST /operaciones/producciones/{id}/anular` (administrador, con motivo) en [operaciones/servicio.py](../../../backend/app/modules/operaciones/servicio.py). Solo si el lote conserva todo su saldo. Compensa con `AJUSTE` el lote y cada consumo de insumo, marca `resultado.anulacion` y `producidos()` la excluye, así que la cantidad vuelve a lo pendiente. Es idempotente. En Operación diaria → Últimas operaciones hay un botón «Anular».
+  - **FUN-005 (XLSX sin tope):** como mucho 1 000 000 filas por hoja y 64 columnas en [lectores.py](../../../backend/app/modules/inicializacion/lectores.py) (`413 ARCHIVO_DEMASIADO_GRANDE`).
+  - **FUN-006 (historial de pedidos):** por decisión del usuario, vínculo opcional sin abandonar el checkout de invitado. Con cabecera `X-Sesion-Cliente`, la API de la tienda valida el token con FoodSave por HTTP (`integracion.cliente_de_sesion`) y guarda `pago_cliente`, una tabla nueva en la SQLite de la tienda creada por `create_all`. `GET /pagos/mios` lista las compras de la cuenta. «Mis compras» muestra «Compras de tu cuenta». CORS de la tienda admite la cabecera. Esto amplía sin contradecir ADR-010 («comprador invitado»), y la decisión de fondo de ARQ-003 sigue con Axel.
+  - **FUN-007 (revocación de sesión):** migración aditiva [0028](../../../backend/migrations/versions/0028_sesiones_revocables.py) con `sesiones_validas_desde` en `usuario` y `cliente`. Los tokens llevan `iat`. `POST /autenticacion/cerrar-sesion` y `POST /tienda/sesion/cerrar` revocan todos los tokens anteriores (`401 SESION_CERRADA`). Ambos frontends llaman al servidor al cerrar sesión. Se actualizaron `conciliar_local.PUBLICADAS` y las pruebas de cabeza.
+  - **FUN-008 (catboost_info):** `allow_writing_files=False` en [artefacto.py](../../../foodsave-ml/artefacto.py).
+- **Contratos:** `contratos.md`, `contrato-operacion-integrada.md`, `contrato-importaciones.md`, `rutas-api.md`, `contrato-tienda.md` y `contrato-payme-pruebas.md`.
+- **Pruebas:**
+  - SQLite, copia escribible: 420 pasan y 36 omitidas por PostgreSQL. Las nuevas son `test_productos_manual.py` (3), `test_anular_tanda.py` (2), `test_cierre_sesion.py` (2) y `test_lectores_limites.py` (4).
+  - PostgreSQL y Redis temporales: `alembic upgrade head` → 0028 y 393 pasan, sin omitidas. Se verificó además que CatBoost ya no crea `catboost_info/`.
+  - Tienda: backend 43 (nuevas `test_pago_con_sesion…` y `test_cliente_de_sesion…`) y frontend 13. Los dos `next build` (Administrador y tienda) compilan.
+  - En vivo: los endpoints nuevos responden 401 sin credenciales, el preflight `X-Sesion-Cliente` da 200 y las páginas `/productos`, `/operaciones`, `/tienda/pedidos` y `/tienda/carrito` dan 200.
+  - **No verificado en vivo:** el alta de productos, la anulación de tandas y el cierre de sesión con una cuenta real (no se usaron credenciales administrativas), ni la vinculación con un login Google real.
+- **Commit/PR:** cambios locales, sin commit.
+
 ### 30-11-2026 America/Lima — Auditoría funcional: FUN-001, FUN-002 y FUN-009
 
 - **Autor y responsable:** Max Rojas, con Claude Code, a pedido del usuario. FUN-002 es del bloque Tienda. FUN-001 toca Indicadores (Bohorquez) y FUN-009 corrige este registro.

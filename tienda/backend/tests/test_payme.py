@@ -269,3 +269,38 @@ def test_pago_respeta_el_tope_publico(api):
     body = entrada(); body["lineas"] = [{"producto_id": 4, "cantidad": 2}]
     r = c.post("/api/v1/pagos", json=body)
     assert r.status_code == 409 and r.json()["error"]["codigo"] == "STOCK_INSUFICIENTE"
+
+
+def test_pago_con_sesion_queda_en_la_cuenta_y_sin_sesion_sigue_invitado(api, monkeypatch):
+    """FUN-006: vínculo opcional al cliente validado con FoodSave; el checkout sigue siendo invitado."""
+    from checkout import integracion
+    clientes = {"token-maria-valido-xxxxxxxxxxxxxxxx": {"id": 7, "correo": "maria@gmail.com"},
+                "token-ana-valido-xxxxxxxxxxxxxxxxxx": {"id": 8, "correo": "ana@gmail.com"}}
+    monkeypatch.setattr(integracion, "cliente_de_sesion", lambda token: clientes.get(token))
+    c, _ = api
+    maria = {"X-Sesion-Cliente": "token-maria-valido-xxxxxxxxxxxxxxxx"}
+    cuerpo = entrada()
+    con_sesion = c.post("/api/v1/pagos", json=cuerpo, headers=maria)
+    assert con_sesion.status_code == 200, con_sesion.text
+    pago_id = con_sesion.json()["datos"]["pago"]["id"]
+    invitado = c.post("/api/v1/pagos", json=entrada(), headers={"X-Sesion-Cliente": "token-falso"})
+    assert invitado.status_code == 200  # Un token inválido no bloquea la compra como invitado.
+
+    propios = c.get("/api/v1/pagos/mios", headers=maria)
+    assert propios.status_code == 200 and [p["id"] for p in propios.json()["datos"]] == [pago_id]
+    assert c.get("/api/v1/pagos/mios", headers={"X-Sesion-Cliente": "token-ana-valido-xxxxxxxxxxxxxxxxxx"}).json()["datos"] == []
+    sin = c.get("/api/v1/pagos/mios")
+    assert sin.status_code == 401 and sin.json()["error"]["codigo"] == "SESION_CLIENTE_REQUERIDA"
+    # Repetir el mismo checkout devuelve el mismo pago y no duplica el vínculo.
+    repetido = c.post("/api/v1/pagos", json=cuerpo, headers=maria)
+    assert repetido.status_code == 200 and repetido.json()["datos"]["pago"]["id"] == pago_id
+    assert [p["id"] for p in c.get("/api/v1/pagos/mios", headers=maria).json()["datos"]] == [pago_id]
+
+
+def test_cliente_de_sesion_ignora_tokens_simulados_y_sin_configuracion(monkeypatch):
+    from checkout import integracion
+    monkeypatch.setenv("FOODSAVE_API_INTERNA_URL", "http://foodsave.invalid")
+    assert integracion.cliente_de_sesion("") is None
+    assert integracion.cliente_de_sesion("ejemplo-3") is None
+    monkeypatch.setenv("FOODSAVE_API_INTERNA_URL", "")
+    assert integracion.cliente_de_sesion("token-real-de-prueba") is None

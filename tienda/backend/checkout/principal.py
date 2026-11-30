@@ -16,7 +16,7 @@ async def vida(app):
 app = FastAPI(title="Tienda · Payme preproducción", lifespan=vida)
 app.add_middleware(CORSMiddleware,
     allow_origins=[os.getenv("TIENDA_ORIGIN", "http://localhost:3101")],
-    allow_methods=["GET", "POST"], allow_headers=["Content-Type", "Authorization"],
+    allow_methods=["GET", "POST"], allow_headers=["Content-Type", "Authorization", "X-Sesion-Cliente"],
     allow_credentials=False)
 configurar_errores(app)
 app.include_router(router, prefix="/api/v1")

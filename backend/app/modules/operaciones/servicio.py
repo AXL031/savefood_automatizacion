@@ -59,8 +59,56 @@ def nuevo(s, clave, tipo, entrada, fecha, usuario_id=None, plan_id=None):
 def producidos(s, plan_id):
     total = {}
     for r in s.scalars(select(RegistroOperacion).where(RegistroOperacion.plan_id == plan_id, RegistroOperacion.tipo == 'PRODUCCION')):
+        if r.resultado.get('anulacion'):  # FUN-004: una tanda anulada devuelve su cantidad a lo pendiente del plan.
+            continue
         for l in r.resultado.get('lineas', []): total[l['producto_id']] = total.get(l['producto_id'], 0) + l['cantidad']
     return total
+
+
+def anular_produccion(s, registro_id, motivo, usuario_id):
+    """Anula una tanda (FUN-004): retira el lote fabricado y devuelve los insumos a sus lotes.
+
+    Solo si el lote producido conserva todo su saldo (sin ventas, mermas, ajustes ni reservas);
+    si no, la corrección es un ajuste explícito. Compensa con movimientos AJUSTE enlazados al
+    registro original, que se conserva marcado. Idempotente: repetir devuelve la anulación previa.
+    """
+    from app.modules.inventario.modelos import LoteIngrediente, LoteProducto, MovimientoInventario
+    from app.modules.inventario.operacion import movimiento
+    from app.modules.inventario.reservas import cantidades_reservadas
+
+    r = s.scalar(select(RegistroOperacion).where(RegistroOperacion.id == registro_id).with_for_update()
+                 .execution_options(populate_existing=True))
+    if not r or r.tipo != 'PRODUCCION':
+        raise ErrorAPI(404, 'PRODUCCION_NO_ENCONTRADA', 'La tanda no existe.')
+    if r.resultado.get('anulacion'):
+        return r
+    motivo = (motivo or '').strip()
+    if len(motivo) < 5:
+        raise ErrorAPI(422, 'MOTIVO_REQUERIDO', 'Indica el motivo de la anulación (al menos 5 caracteres).')
+    fecha = fecha_operativa(s)
+    lotes = {l['lote_id']: l for l in r.resultado.get('lineas', [])}
+    filas = {x.id: x for x in s.scalars(select(LoteProducto).where(LoteProducto.id.in_(sorted(lotes))).order_by(LoteProducto.id)
+                                         .with_for_update().execution_options(populate_existing=True))}
+    reservadas = cantidades_reservadas(s, list(lotes))
+    for lote_id, linea in lotes.items():
+        lote = filas.get(lote_id)
+        if not lote or lote.saldo_disponible != linea['cantidad'] or reservadas.get(lote_id):
+            raise ErrorAPI(409, 'TANDA_CON_MOVIMIENTOS',
+                           'El lote de esta tanda ya tuvo ventas, mermas, ajustes o reservas; corrígelo con un ajuste de inventario.')
+    texto = f'Anulación de la tanda #{r.id}: {motivo}'
+    movs = []
+    for lote_id, linea in sorted(lotes.items()):
+        movs.append(movimiento(s, filas[lote_id], -linea['cantidad'], 'AJUSTE', f'anula-op:{r.id}:p:{lote_id}', fecha, usuario_id, texto))
+    consumos = list(s.scalars(select(MovimientoInventario).where(
+        MovimientoInventario.id.in_(r.resultado.get('movimientos_ingredientes', []))).order_by(MovimientoInventario.id)))
+    for m in consumos:
+        lote = s.scalar(select(LoteIngrediente).where(LoteIngrediente.id == m.lote_ingrediente_id).with_for_update()
+                        .execution_options(populate_existing=True))
+        movs.append(movimiento(s, lote, -m.delta, 'AJUSTE', f'anula-op:{r.id}:i:{m.id}', fecha, usuario_id, texto))
+    r.resultado = {**r.resultado, 'anulacion': {'motivo': motivo, 'usuario_id': usuario_id, 'fecha': fecha.isoformat(),
+                                                'anulada_en': datetime.now(timezone.utc).isoformat(), 'movimientos': movs}}
+    s.flush()
+    return r
 
 
 def producir(s, entrada, usuario_id):

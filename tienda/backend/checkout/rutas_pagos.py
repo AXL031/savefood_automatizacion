@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from .base_datos import obtener_sesion
 from .errores import ErrorAPI
 from .esquemas_pagos import CotizarPago, CrearPago, VerificarPago
-from .modelos import PagoTiendaPrueba
+from .modelos import PagoCliente, PagoTiendaPrueba
 from .payme_cliente import configuracion, obtener_cliente_payme, verificar_firma, METODOS, SDK_JS, SDK_CSS
 from .pagos import aplicar_resultado, cotizar, crear_pago, obtener_pago, payload_flex, vista_pago
 from . import integracion
@@ -36,8 +36,12 @@ def cotizacion(datos: CotizarPago, sesion: Session = Depends(obtener_sesion)):
 
 
 @router.post("")
-def checkout(datos: CrearPago, sesion: Session = Depends(obtener_sesion), cliente=Depends(obtener_cliente_payme)):
+def checkout(datos: CrearPago, sesion: Session = Depends(obtener_sesion), cliente=Depends(obtener_cliente_payme),
+             x_sesion_cliente: str = Header(default="")):
     cliente.config.exigir()
+    # FUN-006: con sesión de Google válida (verificada por HTTP con FoodSave, fuera de transacción)
+    # el pago queda vinculado al cliente; sin ella sigue siendo de comprador invitado.
+    comprador = integracion.cliente_de_sesion(x_sesion_cliente) if x_sesion_cliente else None
     import hashlib
     existente=sesion.scalar(select(PagoTiendaPrueba).where(
         PagoTiendaPrueba.clave_hash==hashlib.sha256(str(datos.clave_checkout).encode()).hexdigest()))
@@ -50,6 +54,12 @@ def checkout(datos: CrearPago, sesion: Session = Depends(obtener_sesion), client
         sesion.rollback()
         pago = crear_pago(sesion, datos, cliente.config,comercial)
         sesion.commit()
+    if comprador and sesion.get(PagoCliente, pago.id) is None:
+        sesion.add(PagoCliente(pago_id=pago.id, cliente_id=comprador['id']))
+        try:
+            sesion.commit()
+        except IntegrityError:  # Otra petición del mismo checkout ya lo vinculó.
+            sesion.rollback()
     vista = vista_pago(sesion, pago)
     if vista["pagado"]:
         return {"datos": {"pago": vista, "flex": None}}
@@ -90,6 +100,18 @@ async def notificaciones(request: Request, signature: str = Header(default=""), 
     sesion.commit()
     integracion.sincronizar_pago(sesion,id_)
     return {"datos": {"recibido": True, "aplicado": True}}
+
+
+@router.get('/mios')
+def mios(x_sesion_cliente: str = Header(default=""), sesion: Session = Depends(obtener_sesion)):
+    """FUN-006: pagos vinculados al cliente autenticado, desde cualquier dispositivo (los 50 más recientes)."""
+    comprador = integracion.cliente_de_sesion(x_sesion_cliente)
+    if not comprador:
+        raise ErrorAPI(401, 'SESION_CLIENTE_REQUERIDA', 'Inicia sesión con Google para ver las compras de tu cuenta.')
+    pagos = sesion.scalars(select(PagoTiendaPrueba).join(PagoCliente, PagoCliente.pago_id == PagoTiendaPrueba.id)
+                           .where(PagoCliente.cliente_id == comprador['id'])
+                           .order_by(PagoTiendaPrueba.creado_en.desc()).limit(50)).all()
+    return {'datos': [vista_pago(sesion, p) for p in pagos]}
 
 
 @router.get('/recuperar')

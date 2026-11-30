@@ -10,6 +10,15 @@ export function listarProductos(
   return solicitar<Producto[]>(`/productos${consulta}`, { token, signal });
 }
 
+/** Alta manual (T01): sin SKU ni planificación hasta tener historial. Solo administrador. */
+export function crearProducto(token: string, cuerpo: { codigo: string; nombre: string }): Promise<Producto> {
+  return solicitar<Producto>("/productos", { method: "POST", token, body: cuerpo });
+}
+
+export function cambiarProducto(token: string, id: number, cambios: { nombre?: string; activo?: boolean }): Promise<Producto> {
+  return solicitar<Producto>(`/productos/${id}`, { method: "PATCH", token, body: cambios });
+}
+
 export type FiltroVentas = {
   productoId?: number;
   desde?: string;

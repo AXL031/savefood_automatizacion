@@ -1,17 +1,60 @@
 """API del catálogo local."""
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.base_datos import obtener_sesion
-from app.core.identidad import identidad_actual
+from app.core.errores import ErrorAPI
+from app.core.identidad import identidad_actual, requiere_administrador
 from app.modules.autenticacion.modelos import Usuario
 from app.modules.productos.modelos import Producto, SkuProducto
+from app.modules.productos.servicio import actualizar_producto, crear_producto
 
 router = APIRouter(prefix="/productos", tags=["productos"])
 
 LIMITE = 500
+
+
+class CrearProducto(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    codigo: str = Field(min_length=1, max_length=160)
+    nombre: str = Field(min_length=1, max_length=160)
+
+
+class CambiarProducto(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nombre: str | None = Field(default=None, min_length=1, max_length=160)
+    activo: bool | None = None
+
+
+def _confirmar(sesion: Session) -> None:
+    try:
+        sesion.commit()
+    except IntegrityError:
+        sesion.rollback()
+        raise ErrorAPI(409, "CODIGO_DUPLICADO", "Ya existe un producto con ese código.") from None
+
+
+@router.post("", status_code=201)
+def crear(cuerpo: CrearProducto, _admin: Usuario = Depends(requiere_administrador),
+          sesion: Session = Depends(obtener_sesion)):
+    """Alta manual (T01, FUN-003): sin SKU ni planificación hasta tener historial."""
+    datos = crear_producto(sesion, cuerpo.codigo, cuerpo.nombre)
+    _confirmar(sesion)
+    return {"datos": datos}
+
+
+@router.patch("/{producto_id}")
+def cambiar(producto_id: int, cuerpo: CambiarProducto, _admin: Usuario = Depends(requiere_administrador),
+            sesion: Session = Depends(obtener_sesion)):
+    if cuerpo.nombre is None and cuerpo.activo is None:
+        raise ErrorAPI(422, "SIN_CAMBIOS", "Indica el nombre o el estado a cambiar.")
+    datos = actualizar_producto(sesion, producto_id, nombre=cuerpo.nombre, activo=cuerpo.activo)
+    _confirmar(sesion)
+    return {"datos": datos}
 
 
 @router.get("")

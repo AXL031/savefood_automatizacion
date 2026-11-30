@@ -106,4 +106,8 @@ def cliente_actual(credenciales: HTTPAuthorizationCredentials | None = Depends(_
     cliente = sesion.get(ClienteTienda, cliente_id)
     if cliente is None or not cliente.activo:
         raise ErrorAPI(status.HTTP_401_UNAUTHORIZED, "AUTENTICACION_REQUERIDA", "Tu sesión ya no es válida. Vuelve a iniciar sesión.")
+    from app.core.identidad import sesion_revocada
+
+    if sesion_revocada(cliente.sesiones_validas_desde, datos.get("iat")):  # FUN-007
+        raise ErrorAPI(status.HTTP_401_UNAUTHORIZED, "SESION_CERRADA", "Cerraste sesión. Vuelve a iniciar sesión con Google.")
     return cliente
