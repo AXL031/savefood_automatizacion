@@ -38,3 +38,15 @@ Instala `requirements.txt` y ejecuta `python foodsave-ml/verificar_notebook.py` 
 # Contrato de integración
 
 Para integrar el CatBoost offline al backend, seguir el [contrato del artefacto de inferencia](CONTRATO_ARTEFACTO_INFERENCIA.md). El notebook y su exportación actual son experimentales; no hay un CBM aprobado incluido en el repositorio.
+
+## Línea base ingenua (referencia AS-IS)
+
+`linea_base.py` formaliza las reglas con las que el encargado estima la producción sin sistema: repetir el mismo día de la semana anterior, promediar los 7 días previos o repetir la venta de ayer. Si el dato de referencia es desconocido, cada regla recurre al promedio de 7 y luego al de 28 días; nunca imputa ceros. `comparar_linea_base.py` evalúa esas reglas y el modelo sobre los mismos pares producto-día del tramo de prueba, con las métricas de la política de evaluación y los faltantes, sobrantes y costo relativo 2:1.
+
+```bash
+python foodsave-ml/comparar_linea_base.py --bakery foodsave-ml/bakery_sales_limpio_final.csv \
+    --comercio piloto --sucursal principal \
+    --salida docs/indicadores/linea-base.json --markdown docs/indicadores/linea-base.md
+```
+
+Con un artefacto ya entrenado: `--csv ventas_diarias_normalizadas.csv --artefacto-dir <carpeta>`. Los resultados vigentes están en [docs/indicadores/linea-base.md](../docs/indicadores/linea-base.md). La comparación es exploratoria: el tramo de prueba ya se inspeccionó y la línea base representa reglas manuales, no una medición de campo.
