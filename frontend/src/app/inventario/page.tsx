@@ -237,7 +237,7 @@ function Contenido({ contexto }: { contexto: ContextoSesion }) {
   const columnasMovimientos: Columna<Movimiento>[] = [
     { clave: "efectivo", encabezado: "Fecha y hora", celda: (m) => <span className="mono-corto">{m.efectivo_en_demo.replace("T", " ").slice(0, 16)}</span> },
     { clave: "item", encabezado: "Ítem y lote", celda: (m) => `${m.item_nombre}, ${m.codigo_lote}` },
-    { clave: "tipo", encabezado: "Tipo", celda: (m) => <span className={`badge badge-${m.tipo_movimiento === "RECEPCION" || m.tipo_movimiento === "ENTRADA" ? "ok" : m.tipo_movimiento === "APERTURA" ? "info" : "neutral"}`}>{{ APERTURA: "Apertura", AJUSTE: "Ajuste", RECEPCION: "Recepción", VENTA: "Venta", ANULA_VENTA: "Anulación de venta", ENTRADA: "Entrada de productos" }[m.tipo_movimiento]}</span> },
+    { clave: "tipo", encabezado: "Tipo", celda: (m) => <span className={`badge badge-${m.tipo_movimiento === "RECEPCION" || m.tipo_movimiento === "ENTRADA" || m.tipo_movimiento === "PRODUCCION" ? "ok" : m.tipo_movimiento === "APERTURA" ? "info" : m.tipo_movimiento === "MERMA" ? "alerta" : "neutral"}`}>{{ APERTURA: "Apertura", AJUSTE: "Ajuste", RECEPCION: "Recepción", VENTA: "Venta", ANULA_VENTA: "Anulación de venta", ENTRADA: "Entrada de productos", PRODUCCION: "Producción", MERMA: "Merma" }[m.tipo_movimiento]}</span> },
     { clave: "delta", encabezado: "Cambio", numerica: true, celda: (m) => <strong>{m.delta.startsWith("-") ? "" : "+"}{cantidadMovimiento(m.delta, m)}</strong> },
     { clave: "saldo", encabezado: "Saldo después", numerica: true, celda: (m) => cantidadMovimiento(m.saldo_resultante, m) },
     { clave: "motivo", encabezado: "Motivo", celda: (m) => m.motivo },

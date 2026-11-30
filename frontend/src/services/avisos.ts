@@ -53,6 +53,8 @@ const EXITOS: [RegExp, string][] = [
   [/\/mensajes?-prueba$/, "Mensaje de prueba enviado"],
   [/\/anular$/, "Ticket anulado"],
   [/\/ventas\/cierres$/, "Cierre del día registrado"],
+  [/\/desperdicio\/mermas$/, "Merma registrada"],
+  [/\/desperdicio\/revisar-vencidos$/, "Revisión de lotes vencidos terminada"],
   [/\/ventas\/tickets$/, "Ticket registrado"],
   [/\/ventas\/cotizaciones$/, "Cotización calculada"],
   [/\/inventario\/ajustes$/, "Ajuste de stock registrado"],

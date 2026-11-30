@@ -1,7 +1,5 @@
-# Desperdicio
+# Merma
 
-> Guía vigente: [GUIA_DESARROLLO.md](GUIA_DESARROLLO.md). Responsable: **Leonardo Vera**. Esta carpeta corresponde a evolución posterior; no agrega trabajo a la demo.
+> Guía vigente: [GUIA_DESARROLLO.md](GUIA_DESARROLLO.md). Responsable: **Leonardo Vera**.
 
-Funciones de interfaz para consultar y registrar merma real y su impacto.
-
-**Responsable:** Leonardo Vera. Este dominio se conecta con el módulo de desperdicio del servidor.
+Registro de merma real: baja automática de lotes vencidos y baja manual por daño o calidad, con movimiento `MERMA` auditable, valor estimado y resumen del período.

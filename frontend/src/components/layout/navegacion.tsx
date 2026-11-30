@@ -73,6 +73,7 @@ export const ETAPAS: Etapa[] = [
     id: "evaluar", numero: 6, titulo: "Evaluar", resumen: "Compara pronóstico y venta real.", color: "var(--ma-azul-oscuro)",
     pantallas: [
       { href: "/panel", texto: "Evaluación histórica", icono: "evaluacion", ayuda: "Error del modelo y cobertura." },
+      { href: "/desperdicio", texto: "Merma", icono: "alerta", ayuda: "Lo que se perdió sin venderse y su valor." },
       { href: "/informes", texto: "Reportes", icono: "reporte", ayuda: "Ventas, pronósticos y pedidos exportables." },
     ],
   },
