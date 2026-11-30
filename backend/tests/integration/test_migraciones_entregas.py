@@ -135,7 +135,7 @@ def test_cadena_postgresql_vacia_y_metadatos(monkeypatch):
     try:
         command.upgrade(cfg, "head")
         with motor.connect() as c:
-            assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0026_notificaciones_externas"
+            assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0027_simulacion_demo"
             assert comparar_modelos_actuales(MigrationContext.configure(c), Base.metadata) == []
         command.downgrade(cfg, "0019_tienda_clientes")
         command.upgrade(cfg, "head")
