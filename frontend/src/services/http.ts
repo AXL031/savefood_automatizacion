@@ -23,6 +23,8 @@ type Opciones = {
   signal?: AbortSignal;
   /** No mostrar avisos emergentes (consultas en segundo plano). */
   silencioso?: boolean;
+  /** Permite que el flujo de cierre informe su resultado antes de redirigir. */
+  manejarSesionVencida?: boolean;
 };
 
 /**
@@ -104,7 +106,7 @@ async function solicitarSobreSinAviso<T>(ruta: string, opciones: Opciones): Prom
     }
   }
   if (!respuesta.ok) {
-    if (respuesta.status === 401 && opciones.token && typeof window !== "undefined") {
+    if (respuesta.status === 401 && opciones.token && opciones.manejarSesionVencida !== false && typeof window !== "undefined") {
       window.dispatchEvent(new Event("foodsave:sesion-vencida"));
     }
     const errorBody = body as ApiErrorBody | null;

@@ -45,7 +45,7 @@ export default function PaginaCarrito() {
 
   function prepararPago() {
     setTocados(true);
-    return !hayErrores && Boolean(cotizacion) && !sinStock;
+    return !hayErrores && Boolean(cotizacion?.total) && !sinStock;
   }
   function aprobado(id: string) {
     vaciarCarrito(); recargarCatalogo();
@@ -143,15 +143,15 @@ export default function PaginaCarrito() {
                       </div>
                       {cot && !cot.disponible ? <span className="t-linea-aviso"><EstadoStock estado={cot.estado_stock} /> {cot.cantidad_maxima ? `Máximo ${cot.cantidad_maxima} por pedido. Reduce la cantidad.` : "Quítalo para continuar."}</span> : null}
                     </div>
-                    <strong className="t-linea-subtotal">{cot ? soles(cot.subtotal) : "…"}</strong>
+                    <strong className="t-linea-subtotal">{cot?.subtotal != null ? soles(cot.subtotal) : cot ? "—" : "…"}</strong>
                   </li>
                 );
               })}
             </ul>
             <dl className="t-totales">
-              <div><dt>Subtotal</dt><dd>{cotizacion ? soles(cotizacion.total) : "…"}</dd></div>
+              <div><dt>Subtotal</dt><dd>{cotizacion?.total != null ? soles(cotizacion.total) : cotizacion ? "—" : "…"}</dd></div>
               <div><dt>Envío a domicilio</dt><dd><span className="t-chip-ok t-chip-pequeno">Sin costo</span></dd></div>
-              <div className="t-total"><dt>Total a pagar</dt><dd>{cotizacion ? soles(cotizacion.total) : "…"}</dd></div>
+              <div className="t-total"><dt>Total a pagar</dt><dd>{cotizacion?.total != null ? soles(cotizacion.total) : cotizacion ? "—" : "…"}</dd></div>
             </dl>
             {error ? <p className="t-error" role="alert">{error}</p> : null}
             {tocados && hayErrores ? <p className="t-error" role="alert">Completa los datos obligatorios de entrega.</p> : null}

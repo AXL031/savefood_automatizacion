@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.base_datos import obtener_sesion
 from app.core.limites import limite_sesion_google
 from app.modules.tienda.autenticacion import (
-    VerificadorGoogle, cliente_actual, emitir_token_cliente, iniciar_sesion_google, obtener_verificador,
+    VerificadorGoogle, cliente_actual, emitir_token_cliente, iniciar_sesion_google, obtener_verificador, vinculo_cliente,
 )
 from app.modules.tienda.modelos import ClienteTienda
 
@@ -42,6 +42,12 @@ def sesion_google(entrada: EntradaGoogle, verificar: VerificadorGoogle = Depends
 @router.get("/sesion")
 def sesion_actual(cliente: ClienteTienda = Depends(cliente_actual)):
     return {"datos": _cliente(cliente)}
+
+
+@router.get("/sesion/vinculo")
+def vinculo_actual(cliente: ClienteTienda = Depends(cliente_actual)):
+    """Identidad de compra derivada del emisor y sujeto de Google ya verificados."""
+    return {"datos": {"vinculo": vinculo_cliente(cliente)}}
 
 
 @router.post("/sesion/cerrar")

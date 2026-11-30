@@ -41,3 +41,5 @@
 ## Pruebas
 
 `tests/integration/test_tienda_sesion.py` (SQLite y PostgreSQL con `E03_POSTGRES_TEST=1`).
+
+El vínculo de compras se obtiene por HTTP en `GET /tienda/sesion/vinculo`. Se deriva del sujeto verificado de Google y se valida también en el JWT de cliente. Los tokens anteriores a este corte requieren iniciar sesión de nuevo.

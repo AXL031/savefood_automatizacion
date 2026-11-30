@@ -69,7 +69,7 @@ def entrenar(s,ids):
     # Entrenar hasta agosto y validar septiembre; octubre queda fuera de ambos.
     inicio_mes=HOY.replace(day=1);fin_val=inicio_mes-timedelta(days=1)
     inicio_val=fin_val.replace(day=1);fin_train=inicio_val-timedelta(days=1)
-    principio=s.scalar(select(VentaDiaria.fecha_local).order_by(VentaDiaria.fecha_local).limit(1))
+    principio=s.scalar(select(VentaDiaria.fecha_local).where(VentaDiaria.unidades_vendidas.is_not(None)).order_by(VentaDiaria.fecha_local).limit(1))
     p=Particion(str(principio),str(fin_train),str(inicio_val),str(fin_val),str(inicio_mes),str(HOY),20,1,1)
     ventas=leer_historial(s,ids,principio,HOY)
     h=hashlib.sha256(json.dumps([(v.producto_id,str(v.fecha_local),v.unidades_vendidas,v.revision_venta_id) for v in ventas]).encode()).hexdigest()
@@ -109,7 +109,7 @@ def preparar_datos():
         ids=[productos[c].id for c in CODIGOS]
         recetas=recetas_activas(s,ids);assert len(recetas)==len(ids)
         # Procedencia sintética explícita. Solo se completan pares ausentes posteriores al histórico.
-        ultimo=s.scalar(select(VentaDiaria.fecha_local).order_by(VentaDiaria.fecha_local.desc()).limit(1))
+        ultimo=s.scalar(select(VentaDiaria.fecha_local).where(VentaDiaria.unidades_vendidas.is_not(None)).order_by(VentaDiaria.fecha_local.desc()).limit(1))
         origen_hist=leer_historial(s,ids,ultimo-timedelta(days=56),ultimo+timedelta(days=1))
         diarios={};dia=ultimo+timedelta(days=1)
         while dia<=AYER:

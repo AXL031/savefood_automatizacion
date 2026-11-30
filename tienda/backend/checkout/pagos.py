@@ -3,16 +3,16 @@ import hashlib
 import hmac
 import json
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from urllib.parse import urlparse
 from uuid import uuid4
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from .errores import ErrorAPI
 from .esquemas_pagos import CotizarPago, CrearPago
-from .modelos import PagoTiendaPrueba, TransaccionPaymePrueba
+from .modelos import IdentidadPago, PagoTiendaPrueba, PedidoComercial, TransaccionPaymePrueba
 
 APROBADOS = {"AUTORIZADO", "LIQUIDADO", "DEPOSITADO"}
 ESTADOS = {"REGISTRADO", "PENDIENTE", "INVALIDO", "DENEGADO", "CANCELADO", "EXPIRADO", "EXTORNADO", *APROBADOS}
@@ -43,6 +43,15 @@ def aplicar_tope_publico(cotizacion: dict) -> dict:
         tope = tope_publico(linea.get("estado_stock", "AGOTADO"))
         linea["disponible"] = bool(linea.get("disponible")) and linea["cantidad"] <= tope
         linea["cantidad_maxima"] = tope
+        if not linea["disponible"]:
+            # Los tramos, precios promocionales y subtotales se calculan con el saldo real.
+            linea.pop("segmentos", None)
+            linea["unidades_con_promocion"] = 0
+            linea["precio_promocional"] = None
+            linea["subtotal"] = None
+    if any(not linea["disponible"] for linea in cotizacion["lineas"]):
+        cotizacion.pop("huella", None)
+        cotizacion["total"] = None
     return cotizacion
 
 
@@ -71,7 +80,7 @@ def cotizar(datos: CotizarPago):
                                  "catalogo": catalogo["version"]})
 
 
-def crear_pago(sesion: Session, datos: CrearPago, config, cotizacion_comercial=None):
+def crear_pago(sesion: Session, datos: CrearPago, config, cotizacion_comercial=None, *, vinculo: str | None = None):
     config.exigir()
     cuerpo = datos.model_dump(mode="json", exclude={"clave_checkout","cotizacion_hash","total_revisado"}, exclude_none=True)
     if datos.origen_catalogo and datos.origen_catalogo.startswith('ejemplo:'):
@@ -102,11 +111,13 @@ def crear_pago(sesion: Session, datos: CrearPago, config, cotizacion_comercial=N
         cotizacion['origen']='ejemplo:'+cotizacion['catalogo']
     else:
         cotizacion = cotizacion_comercial
-        if (datos.cotizacion_hash!=cotizacion['huella'] or datos.total_revisado is None
-            or Decimal(datos.total_revisado)!=Decimal(cotizacion['total'])):
-            raise ErrorAPI(409,'COTIZACION_CAMBIO','La cotización cambió. Revisa el total antes de pagar.')
-    if any(not l["disponible"] for l in cotizacion["lineas"]):
+    if any(not linea["disponible"] for linea in cotizacion["lineas"]):
         raise ErrorAPI(409, "STOCK_INSUFICIENTE", "Reduce la cantidad: un producto supera el máximo por pedido según su disponibilidad.")
+    if cotizacion_comercial is not None and (
+        datos.cotizacion_hash != cotizacion["huella"] or datos.total_revisado is None
+        or Decimal(datos.total_revisado) != Decimal(cotizacion["total"])
+    ):
+        raise ErrorAPI(409, "COTIZACION_CAMBIO", "La cotización cambió. Revisa el total antes de pagar.")
     pago = PagoTiendaPrueba(id=str(uuid4()), clave_hash=clave, huella=huella,
                            operacion=str(secrets.randbelow(900_000_000_000) + 100_000_000_000),
                            merchant_code=config.merchant_code, metodo=datos.metodo,
@@ -114,6 +125,8 @@ def crear_pago(sesion: Session, datos: CrearPago, config, cotizacion_comercial=N
                            snapshot={"cotizacion": cotizacion, "comprador": cuerpo["comprador"], "entrega": cuerpo["entrega"]})
     sesion.add(pago)
     sesion.flush()
+    if vinculo is not None:
+        sesion.add(IdentidadPago(pago_id=pago.id, vinculo=vinculo))
     if cotizacion_comercial is not None:
         from .integracion import preparar_vinculo
         preparar_vinculo(sesion,pago,cotizacion)
@@ -225,24 +238,21 @@ def retirar_datos_personales(sesion: Session, dias: int, ahora: datetime | None 
     Conserva importe, estado, operación y cotización (evidencia contable). No toca pagos en curso
     ni aprobados cuya venta aún no se registró en FoodSave (pueden necesitar revisión). No confirma.
     """
-    from datetime import timedelta
-    from .modelos import PedidoComercial
-
-    corte = (ahora or datetime.now(timezone.utc)) - timedelta(days=max(1, dias))
-    candidatos = sesion.scalars(select(PagoTiendaPrueba).where(PagoTiendaPrueba.creado_en < corte)
-                                .order_by(PagoTiendaPrueba.creado_en).limit(limite)).all()
-    hechos = 0
+    instante = ahora or datetime.now(timezone.utc)
+    corte = instante - timedelta(days=max(1, dias))
+    pago = PagoTiendaPrueba
+    comercial = PedidoComercial
+    venta_cerrada = pago.estado.in_(APROBADOS) & or_(comercial.pago_id.is_(None), comercial.estado == "REGISTRADA")
+    candidatos = sesion.scalars(
+        select(pago).outerjoin(comercial, comercial.pago_id == pago.id)
+        .where(pago.creado_en < corte, pago.snapshot["datos_personales_retirados_en"].as_string().is_(None),
+               or_(pago.estado.in_(TERMINALES_SIN_VENTA), venta_cerrada))
+        .order_by(pago.creado_en, pago.id).limit(limite)
+    ).all()
     for pago in candidatos:
-        if pago.snapshot.get("datos_personales_retirados_en"):
-            continue
-        comercial = sesion.get(PedidoComercial, pago.id)
-        venta_cerrada = pago.estado in APROBADOS and (comercial is None or comercial.estado == "REGISTRADA")
-        if not (venta_cerrada or pago.estado in TERMINALES_SIN_VENTA):
-            continue
         comprador = {k: RETIRADO for k in pago.snapshot.get("comprador", {})}
         entrega = {k: RETIRADO for k in pago.snapshot.get("entrega", {})}
         pago.snapshot = {**pago.snapshot, "comprador": comprador, "entrega": entrega,
-                         "datos_personales_retirados_en": datetime.now(timezone.utc).isoformat()}
-        hechos += 1
+                         "datos_personales_retirados_en": instante.isoformat()}
     sesion.flush()
-    return hechos
+    return len(candidatos)

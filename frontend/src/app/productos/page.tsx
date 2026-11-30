@@ -134,7 +134,7 @@ function Contenido({ contexto }: { contexto: ContextoSesion }) {
             <h2>Catálogo</h2>
             <p>
               Los productos llegan con la carga inicial o se registran a mano. El SKU identifica cada producto en las
-              ventas importadas; un producto manual no tiene historial, así que no se pronostica hasta acumular ventas.
+              ventas importadas. Para planificar, el producto requiere un mapeo de ventas compatible.
               Desactivar un producto lo retira de la caja, la planificación y la tienda.
             </p>
           </div>
@@ -153,7 +153,7 @@ function Contenido({ contexto }: { contexto: ContextoSesion }) {
           vacioDescripcion="Completa la primera carga para registrar productos y sus SKU."
           pie={
             productos.length
-              ? `${productos.length} productos; ${activos} activos. Puedes elegirlos en Automatización.`
+              ? `${productos.length} productos; ${activos} activos. Automatización muestra los productos con mapeo de ventas compatible.`
               : undefined
           }
         />

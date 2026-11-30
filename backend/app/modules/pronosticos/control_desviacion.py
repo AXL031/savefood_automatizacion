@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.operaciones.modelos import AvisoOperacion
 from app.modules.pronosticos.modelos import ArtefactoModelo, CorridaPronostico, EvaluacionPronostico
+from app.modules.ventas.modelos import RevisionVenta, VentaDiaria
 
 PREFIJO = "desviacion-pronostico:"
 TITULO = "Desviación del pronóstico: conviene entrenar una nueva versión del modelo"
@@ -46,12 +47,13 @@ class Medicion:
 
 def medir_corrida(sesion: Session, corrida_id: int) -> Medicion:
     """Usa la evaluación más reciente de cada producto (la revisión de venta vigente)."""
-    ultimas: dict[int, EvaluacionPronostico] = {}
-    for fila in sesion.scalars(select(EvaluacionPronostico).where(EvaluacionPronostico.corrida_id == corrida_id)
-                               .order_by(EvaluacionPronostico.revision_venta_id)):
-        ultimas[fila.producto_id] = fila
-    return Medicion(len(ultimas), sum(f.unidades_reales for f in ultimas.values()),
-                    sum(f.error_absoluto for f in ultimas.values()))
+    vigentes = list(sesion.scalars(select(EvaluacionPronostico)
+        .join(RevisionVenta, RevisionVenta.id == EvaluacionPronostico.revision_venta_id)
+        .join(VentaDiaria, (VentaDiaria.id == RevisionVenta.venta_id) &
+              (VentaDiaria.revision_actual == RevisionVenta.numero_revision))
+        .where(EvaluacionPronostico.corrida_id == corrida_id, VentaDiaria.unidades_vendidas.is_not(None))))
+    return Medicion(len(vigentes), sum(f.unidades_reales for f in vigentes),
+                    sum(f.error_absoluto for f in vigentes))
 
 
 def _abiertos(sesion: Session) -> list[AvisoOperacion]:
@@ -64,6 +66,9 @@ def controlar_desviacion(sesion: Session, corrida_id: int) -> dict:
     corrida = sesion.get(CorridaPronostico, corrida_id)
     if corrida is None or corrida.tipo == "BACKTEST":
         return {"control": "NO_APLICA"}
+    modelo = sesion.get(ArtefactoModelo, corrida.modelo_id)
+    if modelo is None or modelo.estado != "LISTO_DEMO":
+        return {"control": "NO_APLICA"}
     medicion, umbral = medir_corrida(sesion, corrida_id), umbral_wape()
     wape = medicion.wape
     base = {"corrida_id": corrida.id, "fecha_objetivo": corrida.fecha_objetivo.isoformat(),
@@ -71,7 +76,6 @@ def controlar_desviacion(sesion: Session, corrida_id: int) -> dict:
     if wape is None or medicion.pares < minimo_pares():
         return {"control": "DATOS_INSUFICIENTES", **base}
 
-    modelo = sesion.get(ArtefactoModelo, corrida.modelo_id)
     abiertos = _abiertos(sesion)
     if wape > umbral:
         if abiertos:

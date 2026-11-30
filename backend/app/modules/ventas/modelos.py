@@ -37,7 +37,8 @@ class VentaDiaria(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     producto_id: Mapped[int] = mapped_column(ForeignKey("producto.id", ondelete="RESTRICT"), nullable=False)
     fecha_local: Mapped[date] = mapped_column(Date, nullable=False)
-    unidades_vendidas: Mapped[int] = mapped_column(Integer, nullable=False)
+    # NULL conserva el registro de auditoría de un cierre sin observación presencial.
+    unidades_vendidas: Mapped[int | None] = mapped_column(Integer, nullable=True)
     importacion_id: Mapped[int | None] = mapped_column(ForeignKey("importacion_venta.id", ondelete="RESTRICT"))
     revision_actual: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     actualizado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
@@ -54,7 +55,7 @@ class RevisionVenta(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     venta_id: Mapped[int] = mapped_column(ForeignKey("venta_diaria.id", ondelete="RESTRICT"), nullable=False)
     numero_revision: Mapped[int] = mapped_column(Integer, nullable=False)
-    unidades_vendidas: Mapped[int] = mapped_column(Integer, nullable=False)
+    unidades_vendidas: Mapped[int | None] = mapped_column(Integer, nullable=True)
     origen_cambio: Mapped[str] = mapped_column(String(32), nullable=False)
     motivo: Mapped[str] = mapped_column(String(255), nullable=False)
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="RESTRICT"))

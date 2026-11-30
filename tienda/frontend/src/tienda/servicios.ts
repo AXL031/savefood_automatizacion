@@ -143,15 +143,15 @@ export type LineaCotizada = {
   precio_unitario_base: string;
   unidades_con_promocion: number;
   precio_promocional: string | null;
-  subtotal: string;
+  subtotal: string | null;
   disponible: boolean;
   estado_stock: EstadoStock;
   /** Máximo por pedido derivado SOLO del estado público (FUN-002): agotado 0, últimas unidades 1, disponible 6. */
   cantidad_maxima?: number;
 };
-export type Cotizacion = { origen?: string; huella?: string; lineas: LineaCotizada[]; total: string; moneda: "PEN" };
+export type Cotizacion = { origen?: string; huella?: string; lineas: LineaCotizada[]; total: string | null; moneda: "PEN" };
 
-function cotizarEnEstado(estado: EstadoEjemplo, lineas: LineaCarrito[]): Cotizacion {
+function cotizarEnEstado(estado: EstadoEjemplo, lineas: LineaCarrito[]) {
   const cotizadas = lineas.map((linea) => {
     const producto = PRODUCTOS.find((p) => p.id === linea.producto_id);
     if (!producto) throw new ErrorTienda("PRODUCTO_NO_PUBLICADO", "Uno de los productos ya no está a la venta.");
@@ -199,7 +199,11 @@ export async function iniciarSesionEjemplo(correo: string, nombre: string): Prom
 /** FUN-007: revoca el token del cliente en el servidor. Sin token real (modo simulado) no llama. */
 export async function cerrarSesionCliente(token: string): Promise<void> {
   if (token.startsWith("ejemplo-")) return;
-  try { await solicitar("/sesion/cerrar", { method: "POST", token }); } catch { /* el cierre local ocurre igual */ }
+  try {
+    await solicitar("/sesion/cerrar", { method: "POST", token, signal: AbortSignal.timeout(5000) });
+  } catch (fallo) {
+    if (!(fallo instanceof ErrorTienda && fallo.codigo === "SESION_CERRADA")) throw fallo;
+  }
 }
 
 export async function iniciarSesionGoogle(idToken: string): Promise<{ token: string; cliente: ClienteTienda }> {

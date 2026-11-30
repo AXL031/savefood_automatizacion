@@ -20,7 +20,7 @@ export function DetallePagoPayme({ id }: { id: string }) {
   }
   return <div className="t-contenedor t-confirmacion"><div className="t-confirmacion-tarjeta">
     <h1>Tu compra y pago de prueba</h1>
-    {pago && <><ResumenPagoPayme pago={pago} /><ul>{pago.cotizacion.lineas.map(l => <li key={l.producto_id}>{l.cantidad} × {l.nombre ?? "Producto"} · {soles(l.subtotal)}</li>)}</ul>
+    {pago && <><ResumenPagoPayme pago={pago} /><ul>{pago.cotizacion.lineas.map(l => <li key={l.producto_id}>{l.cantidad} × {l.nombre ?? "Producto"} · {l.subtotal !== null ? soles(l.subtotal) : "—"}</li>)}</ul>
       <p>{pago.comercial?.origen === "FOODSAVE" ? "El pago utiliza preproducción. El ticket y su movimiento de inventario se registran en FoodSave al confirmar la compra." : "Esta operación pertenece al catálogo de ejemplo y no genera venta, entrega ni movimiento en FoodSave."}</p>
       <div className="t-confirmacion-acciones"><button className="t-boton-primario" onClick={() => void consultar()} disabled={ocupado}>{ocupado ? "Consultando…" : "Consultar estado con Payme"}</button>
       {pago.pagado && pago.comercial?.origen === "FOODSAVE" && pago.comercial.estado !== "REGISTRADA" && <button className="t-boton-contorno" disabled={ocupado} onClick={() => void consultar(true)}>Recuperar registro en FoodSave</button>}</div></>}

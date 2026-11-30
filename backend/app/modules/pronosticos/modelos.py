@@ -15,7 +15,7 @@ class ArtefactoModelo(Base):
     __tablename__ = "artefacto_modelo"
     __table_args__ = (
         UniqueConstraint("version_modelo", name="uq_artefacto_modelo_version"),
-        CheckConstraint("estado = 'LISTO_DEMO'", name="ck_artefacto_modelo_estado"),
+        CheckConstraint("estado IN ('LISTO_DEMO', 'HISTORIAL_CAMBIO')", name="ck_artefacto_modelo_estado"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

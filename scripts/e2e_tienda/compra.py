@@ -45,7 +45,7 @@ def cuerpo(pid, n, cot):
             "comprador": {"nombres": "Cliente", "apellidos": "Sintetico", "correo": "sintetico@example.com"},
             "entrega": {"nombre_receptor": "Cliente Sintetico", "celular": "987654321", "direccion": "Calle E2E 1",
                         "distrito": "Lima", "referencia": ""},
-            "origen_catalogo": cot["origen"], "cotizacion_hash": cot["huella"], "total_revisado": cot["total"]}
+            "origen_catalogo": cot["origen"], "cotizacion_hash": cot.get("huella"), "total_revisado": cot["total"]}
 
 
 catalogo = c.get("/api/v1/catalogo").json()["datos"]

@@ -325,7 +325,7 @@ def asegurar_historial(s: Session, instante: datetime) -> dict:
         except ErrorAPI as exc:
             logger.info("No se pudo cerrar %s durante relleno: %s", dia, exc.codigo)
 
-    ultimo = s.scalar(select(func.max(VentaDiaria.fecha_local)))
+    ultimo = s.scalar(select(func.max(VentaDiaria.fecha_local)).where(VentaDiaria.unidades_vendidas.is_not(None)))
     if ultimo is None:
         return {"ultimo_dia_previo": None, "cerrados_con_tickets": cerrados, "simulados": [], "hasta": None}
 
@@ -350,7 +350,7 @@ def asegurar_historial(s: Session, instante: datetime) -> dict:
     base_filas = s.execute(
         select(VentaDiaria.producto_id, VentaDiaria.fecha_local, VentaDiaria.unidades_vendidas).where(
             VentaDiaria.producto_id.in_(productos),
-            VentaDiaria.fecha_local.between(inicio_ref, ultimo),
+            VentaDiaria.fecha_local.between(inicio_ref, ultimo), VentaDiaria.unidades_vendidas.is_not(None),
         )
     ).all()
 
@@ -790,7 +790,7 @@ def resumen(s: Session, instante: datetime | None = None) -> dict:
     plan_hoy_id = s.scalar(
         select(PlanProduccion.id).where(PlanProduccion.fecha_objetivo == hoy).order_by(PlanProduccion.id.desc()).limit(1)
     )
-    historial_hasta = s.scalar(select(func.max(VentaDiaria.fecha_local)))
+    historial_hasta = s.scalar(select(func.max(VentaDiaria.fecha_local)).where(VentaDiaria.unidades_vendidas.is_not(None)))
 
     datos = est.datos or {}
     return {

@@ -90,9 +90,15 @@ def anular_produccion(s, registro_id, motivo, usuario_id):
     filas = {x.id: x for x in s.scalars(select(LoteProducto).where(LoteProducto.id.in_(sorted(lotes))).order_by(LoteProducto.id)
                                          .with_for_update().execution_options(populate_existing=True))}
     reservadas = cantidades_reservadas(s, list(lotes))
+    movimientos_originales = [linea['movimiento_id'] for linea in lotes.values()]
+    lotes_modificados = set(s.scalars(select(MovimientoInventario.lote_producto_id).where(
+        MovimientoInventario.lote_producto_id.in_(lotes),
+        MovimientoInventario.id.not_in(movimientos_originales),
+    ).distinct()))
     for lote_id, linea in lotes.items():
         lote = filas.get(lote_id)
-        if not lote or lote.saldo_disponible != linea['cantidad'] or reservadas.get(lote_id):
+        if (not lote or lote.saldo_disponible != linea['cantidad']
+                or lote_id in lotes_modificados or reservadas.get(lote_id)):
             raise ErrorAPI(409, 'TANDA_CON_MOVIMIENTOS',
                            'El lote de esta tanda ya tuvo ventas, mermas, ajustes o reservas; corrígelo con un ajuste de inventario.')
     texto = f'Anulación de la tanda #{r.id}: {motivo}'

@@ -47,7 +47,7 @@ def foodsave(ruta,metodo='GET',cuerpo=None):
     return datos['datos']
 
 
-def cliente_de_sesion(token: str) -> dict | None:
+def cliente_de_sesion(token: str) -> str | None:
     """FUN-006: valida el token del cliente con FoodSave (solo HTTP). None si no hay sesión válida.
 
     Nunca bloquea la compra: ante error o token inválido el pago sigue como invitado.
@@ -58,12 +58,14 @@ def cliente_de_sesion(token: str) -> dict | None:
         return None
     try:
         with httpx.Client(timeout=5, follow_redirects=False) as cliente:
-            r = cliente.get(base + '/api/v1/tienda/sesion', headers={'Authorization': 'Bearer ' + token})
+            r = cliente.get(base + '/api/v1/tienda/sesion/vinculo', headers={'Authorization': 'Bearer ' + token})
         if r.status_code != 200 or len(r.content) > 10_000:
             return None
-        datos = r.json().get('datos') or {}
-        return {'id': int(datos['id']), 'correo': str(datos.get('correo', ''))} if datos.get('id') else None
-    except (httpx.RequestError, ValueError, KeyError, TypeError):
+        vinculo = (r.json().get('datos') or {}).get('vinculo')
+        if isinstance(vinculo, str) and len(vinculo) == 64 and all(c in '0123456789abcdef' for c in vinculo):
+            return vinculo
+        return None
+    except (httpx.RequestError, ValueError, AttributeError):
         return None
 
 

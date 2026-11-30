@@ -47,14 +47,22 @@ export function AsistenteFlujo({ token, zona, admin, alProgramar }: { token: str
   useEffect(() => { if (!cargando) contenidoPaso.current?.focus({ preventScroll: false }); }, [paso, cargando]);
   useEffect(() => {
     const control = new AbortController(); clave.current = `flujo-${crypto.randomUUID()}`;
-    Promise.all([leerConfiguracionFlujo(token, control.signal), listarProductos(token, {}, control.signal), listarModelos(token, control.signal), obtenerEstadoInicial(token, control.signal)])
+    Promise.all([leerConfiguracionFlujo(token, control.signal), listarProductos(token, { soloPronosticables: true }, control.signal), listarModelos(token, control.signal), obtenerEstadoInicial(token, control.signal)])
       .then(([guardada, catalogo, versiones, estado]) => {
         if (control.signal.aborted) return;
-        const activos = catalogo.filter((p) => p.activo);
-        setProductos(activos); setModelos(versiones);
-        if (guardada) setPaso(Math.min(2, Math.max(0, Number(sessionStorage.getItem("foodsave:flujo-paso")) || 0)));
+        const elegibles = catalogo.map((p) => p.id);
+        const seleccion = guardada ? guardada.producto_ids.filter((id) => elegibles.includes(id)) : elegibles;
+        const disponibles = versiones.filter((version) => version.estado === "LISTO_DEMO");
+        const modeloId = disponibles.find((version) => version.id === guardada?.modelo_id)?.id ?? disponibles[0]?.id ?? null;
+        setProductos(catalogo); setModelos(disponibles);
+        if (guardada && seleccion.length === guardada.producto_ids.length && modeloId === guardada.modelo_id) {
+          setPaso(Math.min(2, Math.max(0, Number(sessionStorage.getItem("foodsave:flujo-paso")) || 0)));
+        } else if (guardada) {
+          setPaso(0);
+          setMensaje("Revisa los productos y el modelo. La configuración guardada incluye opciones que ya no están disponibles.");
+        }
         const proxima = horarioNegocio(new Date(Date.now() + 5 * 60_000), zona);
-        setConfig((c) => guardada ? { ...guardada, primera_ejecucion_local: guardada.primera_ejecucion_local > horarioNegocio(new Date(), zona) ? guardada.primera_ejecucion_local : proxima } : { ...c, producto_ids: activos.map((p) => p.id), primera_ejecucion_local: proxima, modelo_id: versiones[0]?.id ?? null, fecha_objetivo_demo: estado.fecha_objetivo_demo ?? versiones[0]?.particion.inicio_prueba ?? proxima.slice(0, 10) });
+        setConfig((c) => guardada ? { ...guardada, producto_ids: seleccion, modelo_id: modeloId, primera_ejecucion_local: guardada.primera_ejecucion_local > horarioNegocio(new Date(), zona) ? guardada.primera_ejecucion_local : proxima } : { ...c, producto_ids: seleccion, primera_ejecucion_local: proxima, modelo_id: modeloId, fecha_objetivo_demo: estado.fecha_objetivo_demo ?? disponibles[0]?.particion.inicio_prueba ?? proxima.slice(0, 10) });
       }).catch((e: unknown) => { if (!control.signal.aborted) setError(e instanceof Error ? e.message : "No se pudo cargar la configuración."); })
       .finally(() => { if (!control.signal.aborted) setCargando(false); });
     return () => control.abort();
@@ -98,7 +106,7 @@ export function AsistenteFlujo({ token, zona, admin, alProgramar }: { token: str
       {error && <p className="inline-error" role="alert">{error}</p>}{mensaje && <p className="inline-success" role="status">{mensaje}</p>}
       <fieldset ref={contenidoPaso} tabIndex={-1} disabled={ocupado || !admin} className="flow-step">
         {paso === 0 && <><h3>Qué productos quieres planificar</h3>
-          <p>Puedes usar todo el catálogo activo o elegir los productos de esta programación.</p>
+          <p>Elige productos activos con un mapeo de ventas compatible.</p>
           <section className="flow-product-selection" aria-label="Selección de productos">
             <div className="section-heading"><div><strong role="status">{config.producto_ids.length} de {productos.length} seleccionados</strong><p>La selección se conserva entre páginas.</p></div><div className="form-actions"><button type="button" className="button-secondary" onClick={() => cambiar({ producto_ids: productos.map((p) => p.id) })}>Seleccionar todos</button><button type="button" className="button-link" onClick={() => cambiar({ producto_ids: [] })}>Quitar selección</button></div></div>
             <div className="flow-product-filters"><label className="field">Buscar producto<input type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Nombre o código" /></label><label className="filter-label"><input type="checkbox" checked={soloSeleccionados} onChange={(e) => setSoloSeleccionados(e.target.checked)} />Solo seleccionados</label></div>
@@ -107,7 +115,7 @@ export function AsistenteFlujo({ token, zona, admin, alProgramar }: { token: str
               { clave: "nombre", encabezado: "Producto", celda: (p: Producto) => <strong>{p.nombre}</strong> },
               { clave: "codigo", encabezado: "Código", celda: (p: Producto) => <span className="mono-corto">{p.codigo}</span> },
             ]} filas={visibles} idFila={(p) => p.id} vacioTitulo="No hay productos en esta vista" vacioDescripcion="Cambia la búsqueda o desactiva Solo seleccionados para ver el catálogo." />
-            <p className="helper-text">Seleccionar todos incluye todo el catálogo activo, aunque haya una búsqueda o estés en otra página.</p>
+            <p className="helper-text">Seleccionar todos incluye los productos elegibles de todas las páginas.</p>
           </section>
           <label className="field">Modelo de pronóstico<select value={config.modelo_id ?? ""} onChange={(e) => cambiar({ modelo_id: Number(e.target.value) || null })}><option value="">Selecciona un modelo</option>{modelos.map((m) => <option key={m.id} value={m.id}>{m.version_modelo}</option>)}</select></label>{!modelos.length && <p>Prepara el modelo en <Link href="/inicializacion">Datos iniciales</Link>.</p>}</>}
         {paso === 1 && <><h3>Cuándo debe trabajar FoodSave</h3><label className="review-checkbox"><input type="checkbox" checked={Boolean(config.prueba_repetible)} onChange={(e) => cambiar({ prueba_repetible: e.target.checked })} />Prueba repetible: permitir nuevos pedidos para la misma fecha</label><p className="helper-text">Cada programación nueva conserva sus propios pedidos e historial. Repetir la misma solicitud sigue sin duplicarlos. Los pedidos se identificarán como prueba y conservarán el modo de aprobación elegido.</p><div className="form-grid"><label className="field">Primera ejecución · {zona}<input type="datetime-local" value={config.primera_ejecucion_local.slice(0, 16)} onChange={(e) => cambiar({ primera_ejecucion_local: e.target.value })} /></label><label className="field">Repetición<select value={config.dias === 1 ? "una" : "diaria"} onChange={(e) => cambiar({ dias: e.target.value === "una" ? 1 : 2 })}><option value="una">Una sola vez</option><option value="diaria">Cada día, con fecha final</option></select></label>{config.dias > 1 && <label className="field">Número de días<input type="number" min={2} max={31} value={config.dias} onChange={(e) => cambiar({ dias: Number(e.target.value) })} /></label>}<label className="field">Primer día a planificar<input type="date" min={modelo?.particion.inicio_prueba} max={modelo?.particion.fin_prueba} value={config.fecha_objetivo_demo} onChange={(e) => cambiar({ fecha_objetivo_demo: e.target.value })} /></label><label className="field">Hora de planificación<input type="time" value={config.hora_simulada.slice(0, 5)} onChange={(e) => cambiar({ hora_simulada: e.target.value })} /></label></div><p className="helper-text">Cada ejecución avanza un día desde la fecha seleccionada hasta completar {config.dias} ejecución(es). Última ejecución: {formatearEscenario(avanzarDias(config.primera_ejecucion_local, config.dias - 1))} ({zona}). Puedes pausar las tareas pendientes.</p><button type="button" className="button-secondary" onClick={() => cambiar({ primera_ejecucion_local: horarioNegocio(new Date(Date.now() + 60_000), zona), dias: 1 })}>Probar en un minuto</button><p className="helper-text">Prepara una sola ejecución próxima. Revisa los requisitos y confirma la programación en el último paso.</p></>}

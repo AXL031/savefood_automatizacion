@@ -120,3 +120,25 @@ def test_limite_de_inicios_de_sesion_google(cliente, monkeypatch):
     finally:
         cliente.app.dependency_overrides.pop(obtener_verificador, None)
         limites.reiniciar()
+
+
+def test_vinculo_google_no_depende_del_id_local(cliente):
+    from contextlib import contextmanager
+    from app.core.base_datos import obtener_sesion
+    from app.modules.tienda.modelos import ClienteTienda
+
+    con_claims(cliente, claims())
+    try:
+        primero = cliente.post(f"{RUTA}/google", json={"id_token": TOKEN_FALSO}).json()["datos"]
+        ruta = f"{RUTA}/vinculo"
+        vinculo = cliente.get(ruta, headers=cabecera(primero["token"])).json()["datos"]["vinculo"]
+        with contextmanager(cliente.app.dependency_overrides[obtener_sesion])() as s:
+            titular = s.get(ClienteTienda, primero["cliente"]["id"])
+            titular.google_sub = "otra-cuenta-tras-restauracion"
+            s.commit()
+        assert cliente.get(ruta, headers=cabecera(primero["token"])).status_code == 401
+        segundo = cliente.post(f"{RUTA}/google", json={"id_token": TOKEN_FALSO}).json()["datos"]
+        assert segundo["cliente"]["id"] != primero["cliente"]["id"]
+        assert cliente.get(ruta, headers=cabecera(segundo["token"])).json()["datos"]["vinculo"] == vinculo
+    finally:
+        cliente.app.dependency_overrides.pop(obtener_verificador, None)

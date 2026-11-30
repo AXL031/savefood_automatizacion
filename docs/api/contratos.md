@@ -120,7 +120,7 @@ cuántas y agrega por fecha y artículo antes de validar.
   `mensaje_error` indicando qué falta: la instalación **no** se declara
   inicializada por una carga parcial.
 
-**Rutas de catálogo y ventas (E01/E04):** `GET /productos` (con `solo_demo`),
+**Rutas de catálogo y ventas (E01/E04):** `GET /productos` (con `solo_demo` y `solo_pronosticables`),
 `GET /ventas` (filtros `producto_id`, `desde`, `hasta`, `limite`; `422
 RANGO_INVALIDO` si la fecha inicial es posterior a la final),
 `GET /ventas/{id}/revisiones` y `PATCH /ventas/{id}` (Administrador, exige
@@ -421,3 +421,9 @@ GET /ventas?limite=25&desplazamiento=50&producto_id=1&desde=2022-08-01&hasta=202
 - **OPS-003:** todas las respuestas de la API llevan `X-Request-ID`; si el cliente envía uno válido (8-64 caracteres `[A-Za-z0-9_-]`), se conserva. Los `500 ERROR_INTERNO` incluyen `error.id_peticion`, y el log registra el tipo y la traza (archivo:línea:función) **sin el mensaje** de la excepción, que puede contener parámetros con datos personales.
 - **SEC-003:** `API_DOCS_HABILITADA=0` deshabilita `/docs`, `/redoc` y `/openapi.json` (recomendado en producción).
 - **SEC-001:** `POST /tienda/sesion/google` admite `TIENDA_LIMITE_SESION_POR_MINUTO` (30) por IP; si se supera, `429 DEMASIADAS_SOLICITUDES`.
+
+## Fronteras verificadas tras la auditoría del PR #27
+
+- `GET /productos?solo_pronosticables=true` aplica la elegibilidad del diagnóstico de Automatización: producto activo y mapeo vigente de ventas `bakery`. El alta manual queda disponible en el catálogo comercial.
+- `POST /autenticacion/cerrar-sesion` y `POST /tienda/sesion/cerrar` conservan el cierre global. Las interfaces esperan su respuesta durante un máximo de cinco segundos. Si el servidor no confirma la revocación, cierran la sesión local y muestran un aviso.
+- `GET /tienda/sesion/vinculo` requiere el Bearer de cliente. La respuesta `{"datos":{"vinculo":"<64 dígitos hexadecimales>"}}` es estable para la cuenta Google, incluso si el ID local cambia. El JWT de cliente incluye esa identidad para detectar cambios del titular local.

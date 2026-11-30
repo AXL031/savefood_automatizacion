@@ -46,6 +46,13 @@ def test_alta_edicion_desactivacion_y_duplicado(cliente: TestClient):
     assert inactivo["activo"] is False
     fila = next(p for p in cliente.get(RUTA, headers=admin).json()["datos"] if p["id"] == pid)
     assert fila["activo"] is False and fila["sku_externo"] is None
+    # El selector de Automatización usa la misma elegibilidad que el diagnóstico.
+    sin_sku = cliente.patch(f"{RUTA}/{pid}", json={"activo": True}, headers=admin)
+    assert sin_sku.status_code == 200
+    elegibles = cliente.get(RUTA, params={"solo_pronosticables": "true"}, headers=admin).json()["datos"]
+    assert len(elegibles) == 3 and pid not in {p["id"] for p in elegibles}
+    assert cliente.patch(f"{RUTA}/{pid}", json={"activo": False}, headers=admin).status_code == 200
+
     # Un producto inactivo no aparece en la caja.
     caja = cliente.get("/api/v1/ventas/catalogo", headers=admin).json()["datos"]["productos"]
     assert pid not in {p["id"] for p in caja}

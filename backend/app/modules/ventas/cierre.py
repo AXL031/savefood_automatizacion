@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select, text
 from sqlalchemy.orm import Session
 
 from app.core.errores import ErrorAPI
@@ -70,10 +70,10 @@ def fecha_local_negocio(sesion: Session, instante: datetime | None = None) -> da
 
 def _totales_tickets(sesion: Session, fecha: date) -> dict[int, int]:
     filas = sesion.execute(
-        select(LineaTicketVenta.producto_id, func.sum(LineaTicketVenta.cantidad))
+        select(LineaTicketVenta.producto_id, func.sum(case(
+            (TicketVenta.estado == "CONFIRMADA", LineaTicketVenta.cantidad), else_=0)))
         .join(TicketVenta, TicketVenta.id == LineaTicketVenta.ticket_id)
-        .where(TicketVenta.fecha_local == fecha, TicketVenta.estado == "CONFIRMADA",
-               TicketVenta.canal.in_(CANALES))
+        .where(TicketVenta.fecha_local == fecha, TicketVenta.canal.in_(CANALES))
         .group_by(LineaTicketVenta.producto_id)
     )
     return {int(producto_id): int(unidades) for producto_id, unidades in filas}
@@ -94,14 +94,16 @@ def cerrar_dia(sesion: Session, fecha: date, *, usuario_id: int | None = None,
     if fecha == hoy and not jornada_terminada:
         raise ErrorAPI(409, "JORNADA_ABIERTA",
                        "La jornada de hoy sigue abierta. Confirma que terminó para cerrarla antes de medianoche.")
-    totales = _totales_tickets(sesion, fecha)
+    if sesion.get_bind().dialect.name == "postgresql":
+        sesion.execute(text("SELECT pg_advisory_xact_lock(:espacio, :fecha)"),
+                       {"espacio": 20261130, "fecha": fecha.toordinal()})
+    caja = _totales_tickets(sesion, fecha)
+    totales = {pid: unidades for pid, unidades in caja.items() if unidades > 0}
     existentes = {v.producto_id: v for v in sesion.scalars(
         select(VentaDiaria).where(VentaDiaria.fecha_local == fecha).with_for_update())}
-    # Productos cerrados antes que ya no tienen tickets confirmados (todos anulados): pasan a 0.
     cerrados_antes = {pid for pid, v in existentes.items() if _origen_actual(sesion, v) == "CIERRE"}
-    observados = dict(totales)
-    for pid in cerrados_antes - totales.keys():
-        observados[pid] = 0
+    # Solo una jornada con tickets presenciales anulados es un cero observado.
+    observados = {**{pid: caja.get(pid) for pid in cerrados_antes}, **totales}
 
     resultado = ResultadoCierre(fecha=fecha, cierre_id=None, repetido=False,
                                 unidades=sum(totales.values()), productos=len(totales))
@@ -109,14 +111,26 @@ def cerrar_dia(sesion: Session, fecha: date, *, usuario_id: int | None = None,
         return resultado
 
     huella = hashlib.sha256(json.dumps(sorted(observados.items()), separators=(",", ":")).encode()).hexdigest()
-    clave = f"{fecha.isoformat()}:{huella[:16]}"
+    prefijo = f"{fecha.isoformat()}:"
     previo = sesion.scalar(select(ImportacionVenta).where(
-        ImportacionVenta.origen == ORIGEN_CIERRE, ImportacionVenta.clave_importacion == clave))
-    if previo is not None:
+        ImportacionVenta.origen == ORIGEN_CIERRE,
+        ImportacionVenta.clave_importacion.startswith(prefijo),
+    ).order_by(ImportacionVenta.id.desc()).limit(1))
+    for pid in sorted(totales.keys() & (existentes.keys() - cerrados_antes)):
+        resultado.conflictos.append({
+            "producto_id": pid, "unidades_tickets": totales[pid],
+            "unidades_historial": existentes[pid].unidades_vendidas,
+            "motivo": "El día ya existe en el historial importado o corregido; no se sobrescribe.",
+        })
+    hay_cambios = any(pid not in existentes or (pid in cerrados_antes and existentes[pid].unidades_vendidas != unidades)
+                      for pid, unidades in observados.items())
+    if previo is not None and previo.huella_contenido == huella and not hay_cambios:
         resultado.cierre_id, resultado.repetido = previo.id, True
-        resultado.sin_cambios = len(observados)
+        resultado.sin_cambios = len(observados) - len(resultado.conflictos)
         return resultado
 
+    # El mismo total puede volver tras una anulación. La revisión vigente decide si es repetición.
+    clave = f"{prefijo}{huella[:16]}:{previo.id if previo else 0}"
     registro = ImportacionVenta(origen=ORIGEN_CIERRE, clave_importacion=clave, huella_contenido=huella,
                                 filas_aceptadas=len(observados), estado="COMPLETADA")
     sesion.add(registro)
@@ -138,11 +152,7 @@ def cerrar_dia(sesion: Session, fecha: date, *, usuario_id: int | None = None,
             resultado.creadas += 1
             cambiados.append(producto_id)
         elif producto_id not in cerrados_antes:
-            resultado.conflictos.append({
-                "producto_id": producto_id, "unidades_tickets": unidades,
-                "unidades_historial": venta.unidades_vendidas,
-                "motivo": "El día ya existe en el historial importado o corregido; no se sobrescribe.",
-            })
+            continue
         elif venta.unidades_vendidas == unidades:
             resultado.sin_cambios += 1
         else:

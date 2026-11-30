@@ -46,6 +46,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [perfil, setPerfil] = useState<Perfil | null>(null);
   const [negocio, setNegocio] = useState<Negocio | null>(null);
   const [error, setError] = useState("");
+  const [cerrando, setCerrando] = useState(false);
   const [menuAbierto, setMenuAbierto] = useState(false);
   const [plegado, setPlegado] = useState(false);
   const [tema, setTema] = useState<"claro" | "oscuro">("claro");
@@ -145,11 +146,20 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const esAdmin = perfil.rol === "ADMINISTRADOR";
 
-  function cerrarSesion() {
-    if (token) void cerrarSesionServidor(token).catch(() => undefined);
-    borrarToken();
-    setToken(null); setPerfil(null); setNegocio(null);
-    router.replace("/iniciar-sesion");
+  async function cerrarSesion() {
+    if (!token || cerrando) return;
+    setCerrando(true);
+    let destino = "/iniciar-sesion";
+    try {
+      await cerrarSesionServidor(token);
+    } catch {
+      destino += "?revocacion=sin-confirmar";
+    } finally {
+      borrarToken();
+      setToken(null); setPerfil(null); setNegocio(null);
+      setCerrando(false);
+      router.replace(destino);
+    }
   }
   function alternarPlegado() {
     const nuevo = !plegado;
@@ -215,7 +225,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="ma-sidebar-user">
             <span className="ma-avatar" aria-hidden="true">{iniciales(perfil.nombre)}</span>
             <span className="ma-nav-text ma-user-text"><strong>{perfil.nombre}</strong><small>{esAdmin ? "Administrador" : "Operador"}</small></span>
-            <button type="button" className="ma-icon-button" onClick={cerrarSesion} aria-label="Cerrar sesión" title="Cerrar sesión"><Icono nombre="salir" /></button>
+            <button type="button" className="ma-icon-button" onClick={() => void cerrarSesion()} disabled={cerrando} aria-label={cerrando ? "Cerrando sesión…" : "Cerrar sesión"} title="Cerrar sesión"><Icono nombre="salir" /></button>
           </div>
         </aside>
         <button type="button" className="ma-scrim" aria-label="Cerrar menú" tabIndex={menuAbierto ? 0 : -1} onClick={() => setMenuAbierto(false)} />

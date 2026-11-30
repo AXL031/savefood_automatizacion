@@ -271,11 +271,11 @@ def test_pago_respeta_el_tope_publico(api):
     assert r.status_code == 409 and r.json()["error"]["codigo"] == "STOCK_INSUFICIENTE"
 
 
-def test_pago_con_sesion_queda_en_la_cuenta_y_sin_sesion_sigue_invitado(api, monkeypatch):
+def test_pago_con_sesion_queda_en_la_cuenta_y_sin_sesion_sigue_invitado(api, db, monkeypatch):
     """FUN-006: vínculo opcional al cliente validado con FoodSave; el checkout sigue siendo invitado."""
     from checkout import integracion
-    clientes = {"token-maria-valido-xxxxxxxxxxxxxxxx": {"id": 7, "correo": "maria@gmail.com"},
-                "token-ana-valido-xxxxxxxxxxxxxxxxxx": {"id": 8, "correo": "ana@gmail.com"}}
+    clientes = {"token-maria-valido-xxxxxxxxxxxxxxxx": "a" * 64,
+                "token-ana-valido-xxxxxxxxxxxxxxxxxx": "b" * 64}
     monkeypatch.setattr(integracion, "cliente_de_sesion", lambda token: clientes.get(token))
     c, _ = api
     maria = {"X-Sesion-Cliente": "token-maria-valido-xxxxxxxxxxxxxxxx"}
@@ -283,8 +283,19 @@ def test_pago_con_sesion_queda_en_la_cuenta_y_sin_sesion_sigue_invitado(api, mon
     con_sesion = c.post("/api/v1/pagos", json=cuerpo, headers=maria)
     assert con_sesion.status_code == 200, con_sesion.text
     pago_id = con_sesion.json()["datos"]["pago"]["id"]
-    invitado = c.post("/api/v1/pagos", json=entrada(), headers={"X-Sesion-Cliente": "token-falso"})
-    assert invitado.status_code == 200  # Un token inválido no bloquea la compra como invitado.
+    from sqlalchemy import text
+
+    cuerpo_invitado = entrada()
+    invitado = c.post("/api/v1/pagos", json=cuerpo_invitado, headers={"X-Sesion-Cliente": "token-falso"})
+    assert invitado.status_code == 200
+    pago_invitado = invitado.json()["datos"]["pago"]["id"]
+    db.execute(text("CREATE TABLE pago_cliente (pago_id VARCHAR(36) PRIMARY KEY, cliente_id INTEGER NOT NULL)"))
+    db.execute(text("INSERT INTO pago_cliente (pago_id, cliente_id) VALUES (:pago_id, 7)"), {"pago_id": pago_invitado})
+    db.commit()
+    # Un historial vinculado solo por el ID anterior no se muestra en ninguna cuenta.
+    # Reabrir un pago de invitado mantiene su acceso mediante la capacidad original.
+    repetido = c.post("/api/v1/pagos", json=cuerpo_invitado, headers=maria)
+    assert repetido.json()["datos"]["pago"]["id"] == pago_invitado
 
     propios = c.get("/api/v1/pagos/mios", headers=maria)
     assert propios.status_code == 200 and [p["id"] for p in propios.json()["datos"]] == [pago_id]
@@ -343,3 +354,30 @@ def test_retencion_retira_datos_personales_de_pagos_terminales(api, db):
     assert p_viejo.monto_centimos > 0 and p_viejo.estado == "DENEGADO"
     assert p_curso.snapshot["comprador"]["correo"] == "prueba@example.com"  # en curso: no se toca
     assert retirar_datos_personales(db, 90) == 0  # idempotente
+
+    siguiente = c.post("/api/v1/pagos", json=entrada()).json()["datos"]["pago"]
+    p_siguiente = db.get(PagoTiendaPrueba, siguiente["id"])
+    p_siguiente.estado = "DENEGADO"
+    p_siguiente.creado_en = datetime.now(timezone.utc) - timedelta(days=100)
+    db.commit()
+    assert retirar_datos_personales(db, 90, limite=1) == 1
+    assert p_siguiente.snapshot["comprador"]["correo"] == "(retirado)"
+
+
+def test_tope_publico_oculta_importe_y_tramos_para_cantidad_no_admitida():
+    from checkout.pagos import aplicar_tope_publico
+
+    def cotizacion(unidades_en_oferta):
+        return {"total": "47.00", "huella": str(unidades_en_oferta), "lineas": [
+            {"producto_id": 1, "cantidad": 4, "estado_stock": "ULTIMAS_UNIDADES",
+             "disponible": unidades_en_oferta == 4, "unidades_con_promocion": unidades_en_oferta,
+             "precio_promocional": "2.50", "subtotal": str(4 * unidades_en_oferta),
+             "segmentos": [{"cantidad": unidades_en_oferta}]}
+        ]}
+
+    primera = aplicar_tope_publico(cotizacion(3))
+    segunda = aplicar_tope_publico(cotizacion(4))
+    assert primera == segunda
+    assert primera["total"] is None and "huella" not in primera
+    linea = primera["lineas"][0]
+    assert not linea["disponible"] and linea["subtotal"] is None and "segmentos" not in linea

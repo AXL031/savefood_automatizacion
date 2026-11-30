@@ -11,7 +11,7 @@ import statistics
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.modules.automatizaciones.modelos import EjecucionAutomatizacion, IntentoAutomatizacion, ProgramacionDemo
@@ -90,14 +90,19 @@ def automatizacion(sesion: Session, desde: date, hasta: date) -> dict:
 
 def pronostico(sesion: Session, desde: date, hasta: date) -> dict:
     """Error del modelo (TO-BE) y de la regla manual (AS-IS) sobre los mismos pares evaluados."""
-    from app.modules.pronosticos.modelos import CorridaPronostico, EvaluacionPronostico
-    from app.modules.ventas.modelos import VentaDiaria
+    from app.modules.pronosticos.modelos import ArtefactoModelo, CorridaPronostico, EvaluacionPronostico
+    from app.modules.ventas.modelos import RevisionVenta, VentaDiaria
 
     filas = sesion.execute(
         select(EvaluacionPronostico.producto_id, CorridaPronostico.fecha_objetivo,
                EvaluacionPronostico.cantidad_pronosticada, EvaluacionPronostico.unidades_reales, EvaluacionPronostico.id)
         .join(CorridaPronostico, CorridaPronostico.id == EvaluacionPronostico.corrida_id)
-        .where(CorridaPronostico.fecha_objetivo >= desde, CorridaPronostico.fecha_objetivo <= hasta)
+        .join(ArtefactoModelo, ArtefactoModelo.id == CorridaPronostico.modelo_id)
+        .join(RevisionVenta, RevisionVenta.id == EvaluacionPronostico.revision_venta_id)
+        .join(VentaDiaria, (VentaDiaria.id == RevisionVenta.venta_id) &
+              (VentaDiaria.revision_actual == RevisionVenta.numero_revision))
+        .where(CorridaPronostico.fecha_objetivo >= desde, CorridaPronostico.fecha_objetivo <= hasta,
+               VentaDiaria.unidades_vendidas.is_not(None), ArtefactoModelo.estado == "LISTO_DEMO")
         .order_by(EvaluacionPronostico.id)).all()
     # Una evaluación por producto-fecha: la más reciente (revisión vigente evaluada al final).
     pares: dict[tuple[int, date], tuple[int, int]] = {}
@@ -111,7 +116,7 @@ def pronostico(sesion: Session, desde: date, hasta: date) -> dict:
     historial = {(p, f): int(u) for p, f, u in sesion.execute(
         select(VentaDiaria.producto_id, VentaDiaria.fecha_local, VentaDiaria.unidades_vendidas).where(
             VentaDiaria.producto_id.in_(productos), VentaDiaria.fecha_local >= min(fechas) - timedelta(days=7),
-            VentaDiaria.fecha_local < max(fechas)))}
+            VentaDiaria.fecha_local < max(fechas), VentaDiaria.unidades_vendidas.is_not(None)))}
 
     def regla_manual(producto_id: int, fecha: date) -> float | None:
         semana = historial.get((producto_id, fecha - timedelta(days=7)))
@@ -186,16 +191,30 @@ def historial_operativo(sesion: Session, desde: date, hasta: date) -> dict:
     from app.modules.ventas.modelos_caja import LineaTicketVenta, TicketVenta
     from app.modules.ventas.modelos import RevisionVenta, VentaDiaria
 
-    # Solo los canales que el cierre lleva al historial (TIENDA queda fuera, ADR-009 §5; FUN-001).
-    tickets = sesion.scalar(select(func.coalesce(func.sum(LineaTicketVenta.cantidad), 0))
-                            .join(TicketVenta, TicketVenta.id == LineaTicketVenta.ticket_id)
-                            .where(TicketVenta.estado == "CONFIRMADA", TicketVenta.canal.in_(CANALES),
-                                   TicketVenta.fecha_local >= desde, TicketVenta.fecha_local <= hasta)) or 0
-    cerradas = sesion.scalar(select(func.coalesce(func.sum(VentaDiaria.unidades_vendidas), 0))
-                             .join(RevisionVenta, (RevisionVenta.venta_id == VentaDiaria.id) &
-                                   (RevisionVenta.numero_revision == VentaDiaria.revision_actual))
-                             .where(RevisionVenta.origen_cambio == "CIERRE", VentaDiaria.fecha_local >= desde,
-                                    VentaDiaria.fecha_local <= hasta)) or 0
+    por_producto_fecha = (
+        select(TicketVenta.fecha_local, LineaTicketVenta.producto_id,
+               func.sum(LineaTicketVenta.cantidad).label("unidades"))
+        .join(TicketVenta, TicketVenta.id == LineaTicketVenta.ticket_id)
+        .where(TicketVenta.estado == "CONFIRMADA", TicketVenta.canal.in_(CANALES),
+               TicketVenta.fecha_local.between(desde, hasta))
+        .group_by(TicketVenta.fecha_local, LineaTicketVenta.producto_id)
+        .subquery()
+    )
+    # Mide solo las unidades observadas que corresponden a caja vigente en el mismo producto y día.
+    p = por_producto_fecha.c
+    unidades_del_cierre = case(
+        (RevisionVenta.origen_cambio == "CIERRE",
+         case((VentaDiaria.unidades_vendidas > p.unidades, p.unidades), else_=VentaDiaria.unidades_vendidas)),
+        else_=0,
+    )
+    tickets, cerradas = sesion.execute(
+        select(func.coalesce(func.sum(p.unidades), 0), func.coalesce(func.sum(unidades_del_cierre), 0))
+        .select_from(por_producto_fecha)
+        .outerjoin(VentaDiaria, (VentaDiaria.fecha_local == p.fecha_local) &
+                   (VentaDiaria.producto_id == p.producto_id))
+        .outerjoin(RevisionVenta, (RevisionVenta.venta_id == VentaDiaria.id) &
+                   (RevisionVenta.numero_revision == VentaDiaria.revision_actual))
+    ).one()
     return {"unidades_en_tickets": int(tickets), "unidades_cerradas_al_historial": int(cerradas),
             "cobertura_cierre_pct": _pct(int(cerradas), int(tickets))}
 

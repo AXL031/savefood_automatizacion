@@ -22,7 +22,7 @@ PUBLICADAS = (
     "0019_tienda_clientes",
     "0020_pruebas_repetibles", "0021_ventas_presenciales", "0022_entradas_productos",
     "0023_operaciones_compatibles", "0024_comercio_tienda", "0025_desperdicio_merma", "0026_notificaciones_externas", "0027_simulacion_demo",
-    "0028_sesiones_revocables",
+    "0028_sesiones_revocables", "0029_cierre_presencial",
 )
 
 

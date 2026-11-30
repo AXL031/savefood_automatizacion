@@ -63,13 +63,8 @@ class PedidoComercial(Base):
     proximo_intento: Mapped[datetime] = mapped_column(DateTime(timezone=True),default=lambda:datetime.now(timezone.utc))
 
 
-class PagoCliente(Base):
-    """FUN-006: vínculo opcional pago ↔ cliente de Google validado por HTTP con FoodSave.
-
-    El checkout sigue siendo de comprador invitado; esta fila solo existe si había sesión.
-    Tabla nueva (no columna) para que `create_all` la añada en instalaciones existentes.
-    """
-    __tablename__ = "pago_cliente"
+class IdentidadPago(Base):
+    """Propietario de una compra, estable entre restauraciones de FoodSave."""
+    __tablename__ = "identidad_pago"
     pago_id: Mapped[str] = mapped_column(ForeignKey("pago_tienda_prueba.id", ondelete="RESTRICT"), primary_key=True)
-    cliente_id: Mapped[int] = mapped_column(Integer, index=True)
-    vinculado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    vinculo: Mapped[str] = mapped_column(String(64), index=True)

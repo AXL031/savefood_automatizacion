@@ -91,7 +91,7 @@ export async function reabrirPayme(metodo: MetodoPayme): Promise<Checkout> {
 export async function iniciarPayme(metodo: MetodoPayme, lineas: LineaCarrito[], comprador: CompradorPayme, entrega: DatosEntrega, cotizacion?: Cotizacion | null): Promise<Checkout> {
   const cuerpo = { lineas, comprador, entrega: { ...entrega, celular: entrega.celular.replace(/\s/g, "") },
     ...(cotizacion?.origen ? { origen_catalogo: cotizacion.origen } : {}),
-    ...(cotizacion?.huella ? { cotizacion_hash: cotizacion.huella, total_revisado: cotizacion.total } : {}) };
+    ...(cotizacion?.huella && cotizacion.total !== null ? { cotizacion_hash: cotizacion.huella, total_revisado: cotizacion.total } : {}) };
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(cuerpo)));
   const huella = Array.from(new Uint8Array(digest), v => v.toString(16).padStart(2, "0")).join("");
   const previo = leerBorrador();

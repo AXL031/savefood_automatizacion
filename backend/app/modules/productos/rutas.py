@@ -11,7 +11,7 @@ from app.core.errores import ErrorAPI
 from app.core.identidad import identidad_actual, requiere_administrador
 from app.modules.autenticacion.modelos import Usuario
 from app.modules.productos.modelos import Producto, SkuProducto
-from app.modules.productos.servicio import actualizar_producto, crear_producto
+from app.modules.productos.servicio import ORIGEN_BAKERY, actualizar_producto, crear_producto, listar_skus_bakery
 
 router = APIRouter(prefix="/productos", tags=["productos"])
 
@@ -30,20 +30,16 @@ class CambiarProducto(BaseModel):
     activo: bool | None = None
 
 
-def _confirmar(sesion: Session) -> None:
+@router.post("", status_code=201)
+def crear(cuerpo: CrearProducto, _admin: Usuario = Depends(requiere_administrador),
+          sesion: Session = Depends(obtener_sesion)):
+    """Alta manual (T01, FUN-003): producto comercial sin mapeo de ventas para pronóstico."""
     try:
+        datos = crear_producto(sesion, cuerpo.codigo, cuerpo.nombre)
         sesion.commit()
     except IntegrityError:
         sesion.rollback()
         raise ErrorAPI(409, "CODIGO_DUPLICADO", "Ya existe un producto con ese código.") from None
-
-
-@router.post("", status_code=201)
-def crear(cuerpo: CrearProducto, _admin: Usuario = Depends(requiere_administrador),
-          sesion: Session = Depends(obtener_sesion)):
-    """Alta manual (T01, FUN-003): sin SKU ni planificación hasta tener historial."""
-    datos = crear_producto(sesion, cuerpo.codigo, cuerpo.nombre)
-    _confirmar(sesion)
     return {"datos": datos}
 
 
@@ -53,13 +49,14 @@ def cambiar(producto_id: int, cuerpo: CambiarProducto, _admin: Usuario = Depends
     if cuerpo.nombre is None and cuerpo.activo is None:
         raise ErrorAPI(422, "SIN_CAMBIOS", "Indica el nombre o el estado a cambiar.")
     datos = actualizar_producto(sesion, producto_id, nombre=cuerpo.nombre, activo=cuerpo.activo)
-    _confirmar(sesion)
+    sesion.commit()
     return {"datos": datos}
 
 
 @router.get("")
 def listar_productos(
     solo_demo: bool = Query(False, description="Solo los productos incluidos en la planificación."),
+    solo_pronosticables: bool = Query(False, description="Productos activos con mapeo de ventas compatible."),
     _usuario: Usuario = Depends(identidad_actual),
     sesion: Session = Depends(obtener_sesion),
 ):
@@ -79,6 +76,9 @@ def listar_productos(
     )
     if solo_demo:
         consulta = consulta.where(Producto.demostrar.is_(True))
+    if solo_pronosticables:
+        consulta = consulta.where(Producto.id.in_(listar_skus_bakery(sesion)),
+                                  SkuProducto.origen == ORIGEN_BAKERY, SkuProducto.activo.is_(True))
     filas = sesion.execute(consulta).all()
     return {
         "datos": [

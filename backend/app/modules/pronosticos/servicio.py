@@ -25,6 +25,8 @@ def modelo_listo(sesion: Session, modelo_id: int | None = None) -> ArtefactoMode
     modelo = (sesion.get(ArtefactoModelo, modelo_id) if modelo_id is not None else
               sesion.scalar(select(ArtefactoModelo).where(ArtefactoModelo.estado == "LISTO_DEMO")
                             .order_by(ArtefactoModelo.id.desc()).limit(1)))
+    if modelo is not None and modelo.estado == "HISTORIAL_CAMBIO":
+        raise ErrorAPI(409, "MODELO_REENTRENAR", "El historial de entrenamiento cambió. Prepara una versión nueva del modelo.")
     if modelo is None or modelo.estado != "LISTO_DEMO":
         raise ErrorAPI(503, "MODELO_NO_LISTO", "No hay un modelo listo para inferencia.")
     return modelo

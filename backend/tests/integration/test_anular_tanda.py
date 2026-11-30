@@ -68,3 +68,20 @@ def test_no_anula_una_tanda_con_ventas(escenario, monkeypatch):
         assert s.get(LoteProducto, tanda["lineas"][0]["lote_id"]).saldo_disponible == 1
         assert s.scalar(select(func.count()).select_from(MovimientoInventario)
                         .where(MovimientoInventario.clave_operacion.like("anula-op:%"))) == 0
+
+
+def test_no_anula_tanda_si_dos_ajustes_recuperan_el_saldo(escenario):
+    from app.modules.inventario.operacion import movimiento
+
+    c, sesiones, admin, operador, _, ids = escenario
+    pid = ids["baguette"]
+    configurar(c, admin, pid)
+    plan = solicitar(escenario).json()["datos"]["id"]
+    tanda = _tanda(c, operador, plan, pid, "tanda-con-ajustes", 6)
+    with sesiones.begin() as s:
+        lote = s.get(LoteProducto, tanda["lineas"][0]["lote_id"])
+        movimiento(s, lote, -1, "AJUSTE", "qa-ajuste-negativo", lote.fecha_ingreso, None, "Corrección")
+        movimiento(s, lote, 1, "AJUSTE", "qa-ajuste-positivo", lote.fecha_ingreso, None, "Corrección")
+    r = c.post(f"/api/v1/operaciones/producciones/{tanda['id']}/anular", headers=admin,
+               json={"motivo": "Revisar tanda"})
+    assert r.status_code == 409 and r.json()["error"]["codigo"] == "TANDA_CON_MOVIMIENTOS"

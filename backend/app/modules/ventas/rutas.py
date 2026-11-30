@@ -52,6 +52,7 @@ def listar_ventas(
         )
         .join(Producto, Producto.id == VentaDiaria.producto_id)
         .join(SkuProducto, SkuProducto.producto_id == VentaDiaria.producto_id, isouter=True)
+        .where(VentaDiaria.unidades_vendidas.is_not(None))
         .order_by(VentaDiaria.fecha_local.desc(), VentaDiaria.producto_id, VentaDiaria.id)
     )
     if producto_id is not None:

@@ -124,10 +124,12 @@ def simular_fefo(lotes: list[LoteRiesgo], demanda_diaria: Decimal) -> None:
 
 
 def _demanda_pronostico(sesion: Session, fecha: date, ids: list[int]) -> dict[int, Decimal]:
-    from app.modules.pronosticos.modelos import CorridaPronostico, Pronostico
+    from app.modules.pronosticos.modelos import ArtefactoModelo, CorridaPronostico, Pronostico
 
-    corrida_id = sesion.scalar(select(CorridaPronostico.id).where(
-        CorridaPronostico.fecha_objetivo == fecha, CorridaPronostico.estado == "COMPLETADA")
+    corrida_id = sesion.scalar(select(CorridaPronostico.id)
+        .join(ArtefactoModelo, ArtefactoModelo.id == CorridaPronostico.modelo_id)
+        .where(CorridaPronostico.fecha_objetivo == fecha, CorridaPronostico.estado == "COMPLETADA",
+               ArtefactoModelo.estado == "LISTO_DEMO")
         .order_by(CorridaPronostico.creado_en.desc(), CorridaPronostico.id.desc()).limit(1))
     if corrida_id is None:
         return {}
@@ -141,7 +143,7 @@ def _demanda_historial(sesion: Session, fecha: date, ids: list[int]) -> dict[int
 
     filas = sesion.execute(select(VentaDiaria.producto_id, func.avg(VentaDiaria.unidades_vendidas)).where(
         VentaDiaria.producto_id.in_(ids), VentaDiaria.fecha_local >= fecha - timedelta(days=DIAS_PROMEDIO),
-        VentaDiaria.fecha_local < fecha).group_by(VentaDiaria.producto_id))
+        VentaDiaria.fecha_local < fecha, VentaDiaria.unidades_vendidas.is_not(None)).group_by(VentaDiaria.producto_id))
     return {int(p): Decimal(str(v)) for p, v in filas if v is not None}
 
 

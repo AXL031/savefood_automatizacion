@@ -86,9 +86,14 @@ def iniciar_sesion_google(sesion: Session, claims: dict) -> ClienteTienda:
     return cliente
 
 
+def vinculo_cliente(cliente: ClienteTienda) -> str:
+    return hashlib.sha256(f"https://accounts.google.com:{cliente.google_sub}".encode()).hexdigest()
+
+
 def emitir_token_cliente(cliente: ClienteTienda) -> str:
     ahora = datetime.now(timezone.utc)
-    return jwt.encode({"sub": str(cliente.id), "aud": AUDIENCIA, "iat": ahora, "exp": ahora + DURACION}, _clave_tienda(), algorithm="HS256")
+    return jwt.encode({"sub": str(cliente.id), "vinculo": vinculo_cliente(cliente),
+                       "aud": AUDIENCIA, "iat": ahora, "exp": ahora + DURACION}, _clave_tienda(), algorithm="HS256")
 
 
 _portador = HTTPBearer(auto_error=False)
@@ -104,7 +109,7 @@ def cliente_actual(credenciales: HTTPAuthorizationCredentials | None = Depends(_
     except (jwt.PyJWTError, KeyError, ValueError):
         raise ErrorAPI(status.HTTP_401_UNAUTHORIZED, "AUTENTICACION_REQUERIDA", "Tu sesión venció. Vuelve a iniciar sesión.") from None
     cliente = sesion.get(ClienteTienda, cliente_id)
-    if cliente is None or not cliente.activo:
+    if cliente is None or not cliente.activo or datos.get("vinculo") != vinculo_cliente(cliente):
         raise ErrorAPI(status.HTTP_401_UNAUTHORIZED, "AUTENTICACION_REQUERIDA", "Tu sesión ya no es válida. Vuelve a iniciar sesión.")
     from app.core.identidad import sesion_revocada
 
