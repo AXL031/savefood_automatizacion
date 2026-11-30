@@ -1,40 +1,33 @@
-# Guía de desarrollo — Registro de desperdicio
+# Guía de desarrollo — Registro de merma
 
 **Carpeta:** `backend/app/modules/desperdicio`.
 
-**Responsable:** Leonardo Vera. Custodia documental de una función posterior.
+**Responsable:** Leonardo Vera. Implementado en el cierre final por coordinación de Kevin Bohorquez.
 
-**Bloque:** Inventario por lotes y promociones sugeridas.
+**Bloque:** Inventario por lotes, promociones y merma.
 
 ## Leer antes de trabajar
 
 - [Instrucciones para IA](../../../../AGENTS.md).
 - [Reparto vigente y criterios de entrega](../../../../docs/equipo/responsabilidades.md).
-- [Dependencias entre integrantes](../../../../docs/equipo/dependencias.md).
-- [Alcance de la demo](../../../../docs/guia-inicio-desarrollo.md).
+- [Contrato de merma](../../../../docs/api/contrato-desperdicio.md).
 
-## Punto de partida
+## Estado
 
-La carpeta contiene documentación o estructura de destino; su existencia no declara API, página o servicio implementado. Consultar el resumen vigente de [Leonardo Vera](../../../../docs/equipo/avances/vera.md) para el último estado.
+Implementado. `registro_merma` guarda cada baja con su movimiento `MERMA` en `movimiento_inventario` (migración `0025_desperdicio_merma`). La baja automática por vencimiento la ejecuta Beat cada 10 minutos (`foodsave.registrar_merma_vencida`, desactivable con `MERMA_AUTOMATICA=0`); la manual la registra el administrador.
 
-## Alcance de esta carpeta
+## Trabajo en esta carpeta
 
-No hay registro físico de merma ni métricas económicas de impacto en esta entrega.
+1. Los servicios hacen `flush`; la ruta o la tarea Beat confirma una sola vez.
+2. Solo `movimiento()` de Inventario cambia saldos; nunca editar `saldo_disponible` directamente.
+3. Un lote con reserva activa de la tienda no se da de baja hasta que la reserva termine.
+4. El valor estimado usa el precio de venta vigente; los insumos no tienen costo registrado y quedan sin valor.
+5. Pruebas: `backend/tests/integration/test_desperdicio_merma.py`.
 
-## Trabajo permitido en esta etapa
+## Contrato
 
-1. Mantener referencia y guía alineadas con el alcance.
-2. No crear rutas, tablas o acciones operativas por la sola existencia de este directorio.
-3. Si se amplía el alcance, actualizar contrato, reparto y dependencias antes de implementar.
-
-## Contrato necesario al ampliar
-
-Definir causas, cantidades, unidades, movimiento de baja y evidencia de medición; no inferir merma desde el pronóstico. Dependencias previstas: Inventario y una futura operación real de producción/venta.
-
-## Criterio de entrega actual
-
-La función se presenta como futura/no implementada y no altera datos ni expone un éxito ficticio. El trabajo futuro no se suma a la carga de la demo.
+`GET /api/v1/desperdicio/resumen`, `GET /api/v1/desperdicio/registros`, `POST /api/v1/desperdicio/mermas` y `POST /api/v1/desperdicio/revisar-vencidos`.
 
 ## Documentar el avance y entregar al siguiente
 
-Al finalizar un avance significativo, actualizar [el registro del responsable](../../../../docs/equipo/avances/vera.md) siguiendo [la plantilla](../../../../docs/equipo/avances/README.md): resumen vigente, tarea, comportamiento disponible, contrato/ejemplo, archivos clave, pruebas, bloqueos y próximo consumidor. En carpetas compartidas, el autor del dominio registra en su propio archivo y enlaza la coordinación. Actualizar esta guía y el contrato si cambian. No dejar el único resumen en el chat.
+Al cambiar este bloque, actualizar [el registro de avance](../../../../docs/equipo/avances/bohorquez.md), el contrato y esta guía. No dejar el único resumen en el chat.
