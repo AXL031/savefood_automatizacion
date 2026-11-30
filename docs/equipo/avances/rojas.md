@@ -19,6 +19,16 @@ Leer [dependencias](../dependencias.md) y [reglas del registro](README.md). Este
 
 ## Bitácora
 
+### 30-11-2026 America/Lima — Merma automática activada en la instalación habitual
+
+- **Autor y responsable:** Max Rojas, con Claude Code, por decisión expresa del usuario. Desperdicio/inventario de Leonardo Vera; infraestructura de Axel Cueva.
+- **Estado:** INTEGRADO en la instalación habitual. Es una operación de datos, no un cambio de código.
+- **Contexto:** todo el stock venía de la primera carga (dataset Bakery, fechas de 2022–2024) y la fecha operativa es la real (`reloj: ACTUAL`, 30-11-2026). Los 5 lotes de producto y los 9 de insumos estaban vencidos.
+- **Qué se hizo:** respaldo `C:\Users\Usuario\respaldos-foodsave\foodsave-pre-merma-20261130-025839.dump` (datos de 60 tablas, verificado con `pg_restore -l`). Se recrearon worker y beat sin la variable, así que `MERMA_AUTOMATICA` vuelve al valor por defecto 1, y se disparó `foodsave.registrar_merma_vencida` con `celery call` (mismo camino que beat).
+- **Resultado:** 14 registros `AUTOMATICA/VENCIMIENTO` (5 de producto con 58 unidades y 9 de insumo con 311 740 en unidades base), 14 movimientos `MERMA` y el aviso interno #1. El saldo de productos e insumos queda en 0. Una segunda ejecución no registra nada (idempotente). El `valor_estimado` es 0.00 porque no hay precios de venta configurados. No hubo envío externo: no existe `configuracion_notificacion` y `notificacion_externa` = 0.
+- **Consecuencia:** para operar (plan, caja, tienda) hay que registrar entradas de productos e insumos con fechas actuales. Un plan nuevo marcará todos los insumos como faltantes. Para volver al estado anterior: restaurar el dump.
+- **Commit/PR:** sin commit (operación de entorno).
+
 ### 30-11-2026 America/Lima — URL pública alineada con el puerto web (ARQ-005)
 
 - **Autor y responsable:** Max Rojas, con Claude Code. Configuración común de Axel Cueva; enlace del proveedor de Leonardo Aguirre.
@@ -33,7 +43,7 @@ Leer [dependencias](../dependencias.md) y [reglas del registro](README.md). Este
 - **Estado:** INTEGRADO en la instalación habitual (puertos 3000 y 8000).
 - **Qué cambió:** la instalación viva corría una imagen anterior a HEAD: base en `0024_comercio_tienda`, sin el módulo `simulacion`. Se reconstruyó con `MERMA_AUTOMATICA=0 docker compose up -d --build`. Ahora `alembic current` = `0027_simulacion_demo (head)`, `alembic check` sin diferencias, API `/salud` ok, frontend 200 y tareas beat/worker ejecutándose sin errores. La imagen incluye los cambios locales de ARQ-001, que siguen sin commit.
 - **Respaldo previo:** `pg_dump -Fc` en `C:\Users\Usuario\respaldos-foodsave\foodsave-pre-ARQ002-20261130-024342.dump` (datos de 56 tablas, verificado con `pg_restore -l`). Para volver: restaurar ese dump y reconstruir desde el commit `17fc60e`.
-- **Datos:** se conservan los 5 lotes de producto (58 unidades, todos vencidos), `registro_merma` = 0 y los usuarios intactos. La merma automática quedó desactivada solo en el worker, porque se pasó por la línea de comandos: un `docker compose up` posterior sin esa variable la reactiva y daría de baja esas 58 unidades. Hay que decidir si se fija `MERMA_AUTOMATICA=0` en `.env` o si se registra la merma.
+- **Datos:** se conservan los 5 lotes de producto (58 unidades, todos vencidos), `registro_merma` = 0 y los usuarios intactos. La merma automática quedó desactivada temporalmente; luego se activó por decisión del usuario (ver la entrada «Merma automática activada»).
 - **No afectado:** la tienda (proyecto `maria-juanita-tienda`), los volúmenes `postgres_data`, `model_artifacts` y `telegram_secrets`, y `.env`.
 - **Commit/PR:** sin commit (operación de entorno).
 
