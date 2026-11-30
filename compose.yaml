@@ -44,7 +44,7 @@ services:
       TIENDA_API_INTERNA_URL: ${TIENDA_API_INTERNA_URL:-http://host.docker.internal:8001}
       RESERVA_TIENDA_MINUTOS: ${RESERVA_TIENDA_MINUTOS:-20}
       HABILITAR_ENLACES_PROVEEDOR: ${HABILITAR_ENLACES_PROVEEDOR:-0}
-      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3100}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:${FOODSAVE_PUERTO_WEB:-3000}}
       TIENDA_ORIGIN: ${TIENDA_ORIGIN:-http://localhost:3101}
       DATABASE_URL: postgresql+psycopg://foodsave:${POSTGRES_PASSWORD}@postgres:5432/foodsave
       REDIS_URL: redis://redis:6379/0
@@ -90,7 +90,7 @@ services:
     command: celery -A app.workers.celery_app:celery_app worker --loglevel=info --concurrency=2
     environment:
       HABILITAR_ENLACES_PROVEEDOR: ${HABILITAR_ENLACES_PROVEEDOR:-0}
-      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3100}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:${FOODSAVE_PUERTO_WEB:-3000}}
       DATABASE_URL: postgresql+psycopg://foodsave:${POSTGRES_PASSWORD}@postgres:5432/foodsave
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}

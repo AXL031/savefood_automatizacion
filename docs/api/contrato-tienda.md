@@ -269,5 +269,5 @@ Implementada en `frontend/src/app/tienda/` (rutas) y `frontend/src/tienda/` (tip
 ## Pendiente antes de implementar
 
 1. Revisión de este contrato por Vera (Inventario y Promociones) y Edu (Productos); Axel por el token de cliente y las variables nuevas.
-2. Registrar el cliente OAuth de Google con el origen `http://localhost:3100` y documentar la configuración sin publicar valores secretos.
+2. Registrar el cliente OAuth de Google con el origen de la tienda `http://localhost:3101` y documentar la configuración sin publicar valores secretos.
 3. Carpetas `backend/app/modules/tienda/` y del frontend creadas con su guía. Falta T01, T03, T04 y T05 en el backend.

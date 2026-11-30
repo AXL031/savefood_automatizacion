@@ -19,6 +19,14 @@ Leer [dependencias](../dependencias.md) y [reglas del registro](README.md). Este
 
 ## Bitácora
 
+### 30-11-2026 America/Lima — URL pública alineada con el puerto web (ARQ-005)
+
+- **Autor y responsable:** Max Rojas, con Claude Code. Configuración común de Axel Cueva; enlace del proveedor de Leonardo Aguirre.
+- **Estado:** INTEGRADO en la instalación habitual.
+- **Qué cambió:** `PUBLIC_BASE_URL` tenía por defecto `:3100`, que venía de un override local no versionado, mientras la web versionada publica en `FOODSAVE_PUERTO_WEB` (3000). Los enlaces `/proveedor/pedido/{token}` apuntaban a un puerto sin servicio. Ahora [compose.yaml](../../../compose.yaml) usa `${PUBLIC_BASE_URL:-http://localhost:${FOODSAVE_PUERTO_WEB:-3000}}` en api y worker. [.env.example](../../../.env.example) lo deja vacío y explica el valor por defecto, y el respaldo de `operaciones/proveedores.py` pasa a `:3000`. Se corrigieron `datos_carga/README.md` y `tienda/README.md`, y `contrato-tienda.md` (el origen OAuth es el de la tienda, `:3101`). No se tocaron las referencias históricas fechadas (AGENTS.md 28-10, guion del 28-10, bitácoras).
+- **Pruebas:** `docker compose config` resuelve `:3000` por defecto, `:3200` con `.env.demo.example`, el valor explícito si se define y `:3100` si `FOODSAVE_PUERTO_WEB=3100`. En el contenedor desechable con SQLite, `test_operacion_integrada`, `test_recepcion_compras` y `test_aprobacion_envio_l03` dan 52 pasan y 4 omitidas. En vivo: api y worker con `PUBLIC_BASE_URL=http://localhost:3000`, `/salud` ok, web 200, `0027 (head)` y `registro_merma` = 0 (se mantuvo `MERMA_AUTOMATICA=0`).
+- **Commit/PR:** cambios locales, sin commit.
+
 ### 30-11-2026 America/Lima — Instalación habitual reconstruida hasta HEAD (ARQ-002)
 
 - **Autor y responsable:** Max Rojas, con Claude Code, a pedido expreso del usuario. Infraestructura de Axel Cueva.
