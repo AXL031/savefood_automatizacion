@@ -51,6 +51,7 @@ export const ETAPAS: Etapa[] = [
       { href: "/automatizaciones", texto: "Automatización", icono: "automatizacion", ayuda: "Programa el ciclo automático y revisa ejecuciones." },
       { href: "/planificacion", texto: "Planes y faltantes", icono: "plan", ayuda: "Cuánto producir y qué falta comprar." },
       { href: "/operaciones", texto: "Operación diaria", icono: "operacion", ayuda: "Tandas, recepciones y vigilancia del stock." },
+      { href: "/produccion", texto: "Producción vs plan", icono: "check", ayuda: "Cumplimiento del plan, venta y merma." },
     ],
   },
   {
