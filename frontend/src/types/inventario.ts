@@ -46,7 +46,7 @@ export type Movimiento = {
   lote_id: number;
   codigo_lote: string;
   item_nombre: string;
-  tipo_movimiento: "APERTURA" | "AJUSTE" | "RECEPCION" | "VENTA" | "ANULA_VENTA" | "ENTRADA";
+  tipo_movimiento: "APERTURA" | "AJUSTE" | "RECEPCION" | "VENTA" | "ANULA_VENTA" | "ENTRADA" | "PRODUCCION" | "MERMA";
   delta: string;
   saldo_resultante: string;
   motivo: string;

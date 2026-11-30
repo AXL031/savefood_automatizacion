@@ -4,7 +4,8 @@ import Link from "next/link";
 import { ProtectedShell, type ContextoSesion } from "@/components/layout/ProtectedShell";
 import { solicitar } from "@/services/http";
 import { Campo } from "@/components/forms/Campo";
-type Aviso = { id: number; titulo: string; leido: boolean; resolucion: string | null; creado_en: string; datos: { pedido_id?: number; ejecucion_id?: number; accion?: string; corrida_id?: number; descripcion?: string; trabajador?: string; diferencias?: { linea_pedido_id: number; pendiente: string; aceptada: string }[] } };
+import { AvisosExternos } from "@/features/notificaciones/AvisosExternos";
+type Aviso = { id: number; titulo: string; leido: boolean; resolucion: string | null; creado_en: string; datos: { pedido_id?: number; ejecucion_id?: number; accion?: string; corrida_id?: number; descripcion?: string; trabajador?: string; enlace?: { href: string; texto: string }; diferencias?: { linea_pedido_id: number; pendiente: string; aceptada: string }[] } };
 function Bandeja({ contexto }: { contexto: ContextoSesion }) {
   const [avisos, setAvisos] = useState<Aviso[]>([]); const [error, setError] = useState(""); const [ocupado, setOcupado] = useState(false); const [id, setId] = useState<number | null>(null); const [resolucion, setResolucion] = useState("");
   const cargar = useCallback(async (signal?: AbortSignal) => { setAvisos(await solicitar<Aviso[]>("/operaciones/avisos", { token: contexto.token, signal })); }, [contexto.token]);
@@ -25,6 +26,7 @@ function Bandeja({ contexto }: { contexto: ContextoSesion }) {
           {a.datos.pedido_id && <Link href="/operaciones">Ver recepción del pedido #{a.datos.pedido_id} →</Link>}
           {a.datos.ejecucion_id && <Link href={`/automatizaciones/ejecuciones/${a.datos.ejecucion_id}`}>Ver tarea e intentos →</Link>}
           {a.datos.accion === "REENTRENAR" && !a.resolucion && <Link href="/pronosticos">Entrenar nueva versión del modelo →</Link>}
+          {a.datos.enlace?.href.startsWith("/") && <Link href={a.datos.enlace.href}>{a.datos.enlace.texto} →</Link>}
           {!a.leido && <button disabled={ocupado} className="button-secondary" onClick={() => actualizar(a.id)}>Marcar leído</button>}
           {!a.resolucion && <button type="button" disabled={ocupado} className="button-primary" onClick={() => { setId(a.id); setResolucion(""); }}>Registrar resolución</button>}
         </div>
@@ -40,6 +42,7 @@ function Bandeja({ contexto }: { contexto: ContextoSesion }) {
       </article>)}
       {!avisos.length && <div className="card">No hay avisos registrados.</div>}
     </div>
+    <AvisosExternos token={contexto.token} />
   </>;
 }
 export default function Notificaciones() { return <ProtectedShell titulo="Notificaciones e incidencias" descripcion="Respuesta de proveedores, diferencias en recepción, tareas automáticas que fallaron y desviaciones del pronóstico.">{contexto => <Bandeja contexto={contexto} />}</ProtectedShell>; }

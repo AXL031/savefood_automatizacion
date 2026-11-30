@@ -51,7 +51,12 @@ La distribución del trabajo es por **módulo completo**: su responsable impleme
 
 ## Estado del proyecto
 
-El núcleo de desarrollo tiene manifiestos, contenedores, migración inicial y acceso básico. El resto de módulos y la integración del modelo aún están pendientes. El cronograma histórico separa hitos comunicados por el equipo de objetivos propuestos; no representa por sí solo el estado actual del código.
+Versión final (29-11-2026). FoodSave automatiza el ciclo diario de una pastelería: pronóstico CatBoost, plan de producción, necesidades de insumos, pedidos por proveedor con envío por Telegram, caja presencial y tienda en línea por API, cierre del día con evaluación del pronóstico, control por desviación, merma real, riesgo de excedente, producción frente al plan y avisos externos al administrador. Cada efecto automático queda como ejecución durable con intentos, resultado y aviso si falla.
+
+- Reglas ECA implementadas: [docs/automatizacion/reglas-eca.md](docs/automatizacion/reglas-eca.md) (21 reglas).
+- Indicadores AS-IS / TO-BE: pantalla **Indicadores** y [docs/indicadores](docs/indicadores/README.md). Frente a la regla manual «mismo día de la semana anterior», el modelo baja el WAPE de 32,56 % a 24,20 % y los faltantes 43 % (4 047 pares, jul–sep 2022).
+- Guion de la sustentación y comprobación previa: [docs/equipo/guion-sustentacion-final.md](docs/equipo/guion-sustentacion-final.md) y `python scripts/verificar-demo.py`.
+- Estado y evidencias: [docs/equipo/estado-desarrollo.md](docs/equipo/estado-desarrollo.md).
 
 `README.md`, `src/app`, `public` y `.github/workflows` conservan sus nombres porque las herramientas los requieren. Los nombres propios de tecnologías y la sintaxis de formatos técnicos también se mantienen.
 
@@ -141,23 +146,26 @@ Arquitectura: **monolito modular** con trabajadores asíncronos ([ADR-001](docs/
 |---|---|
 | `POSTGRES_PASSWORD` | Clave de PostgreSQL; Compose arma `DATABASE_URL` |
 | `JWT_SECRET` | Firma de tokens (expiran a los 30 min; no hay renovación) |
-| `TELEGRAM_BOT_TOKEN` | Opcional hasta L03 |
+| `TELEGRAM_BOT_TOKEN` | Opcional; también se guarda cifrado desde Proveedores |
 | `ML_COMERCIO_ID`, `ML_SUCURSAL_ID` | Identidad externa del dataset (`piloto` / `principal`) |
+| `DESVIACION_WAPE_UMBRAL`, `DESVIACION_MIN_PARES` | Control por desviación del pronóstico (35 % y 5 productos) |
+| `MERMA_AUTOMATICA` | 1 da de baja los lotes vencidos cada 10 minutos; 0 la desactiva |
+| `SMTP_HOST`, `SMTP_PUERTO`, `SMTP_USUARIO`, `SMTP_CLAVE`, `SMTP_REMITENTE`, `SMTP_TLS` | Opcionales: correo para avisos externos |
 
 Compose fija además `REDIS_URL`, `FRONTEND_ORIGIN` y `MODEL_ARTIFACT_DIR`. Nunca subir `.env`.
 
 ## Equipo y estado
 
-| Responsable | Bloque | Estado (06-10-2026) |
+| Responsable | Bloque | Estado (29-11-2026) |
 |---|---|---|
-| Axel Cueva | Acceso, configuración, motor de automatizaciones, infraestructura | A01–A04 listos para integrar |
-| Edu Sanchez | Primera carga, productos, ventas, estructura visual común | E01–E04 listos para integrar |
-| Kevin Bohorquez | Entrenamiento, inferencia, evaluación histórica, panel histórico | K01–K04 listos para integrar |
-| Leonardo Vera | Inventario por lotes, promociones sugeridas | V01–V02 listos (hechos por Max); V03 pendiente; V04 parcial |
-| Leonardo Aguirre | Proveedores, pedidos, Telegram | L01 parcial (API sin UI); L02–L04 pendientes |
-| Max Rojas | Ingredientes, recetas, planificación | M01 listo para integrar; M02–M04 pendientes |
+| Axel Cueva | Acceso, configuración, motor de automatizaciones, infraestructura, avisos externos | Implementado |
+| Edu Sanchez | Primera carga, productos, ventas, caja, cierre del día, estructura visual común | Implementado |
+| Kevin Bohorquez | Entrenamiento, inferencia, evaluación, control por desviación, analítica e indicadores | Implementado |
+| Leonardo Vera | Inventario por lotes, promociones, merma, riesgo de excedente, producción frente al plan | Implementado |
+| Leonardo Aguirre | Proveedores, pedidos, aprobación, Telegram, recepción | Implementado |
+| Max Rojas | Ingredientes, recetas, planificación, tienda del cliente | Implementado |
 
-Detalle y evidencia en [avances](docs/equipo/avances/README.md). Migraciones aplicadas: `0001_nucleo` → `0001a` → `0001b` → `0001c` → `0002_e01_ventas` → `0003_pronosticos` → `0004_e03_inicializacion` → `0005_m01_ingredientes_recetas` → `0006_v01_inventario` → `0007_l01_proveedores`.
+Detalle y evidencia en [avances](docs/equipo/avances/README.md). Cadena de migraciones: `0001_nucleo` → … → `0024_comercio_tienda` → `0025_desperdicio_merma` → `0026_notificaciones_externas`.
 
 ## Organización
 

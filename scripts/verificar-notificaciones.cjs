@@ -8,11 +8,12 @@ const React=req('react'),{act}=React,{createRoot}=req('react-dom/client'),ts=req
 for(const ext of ['.ts','.tsx'])require.extensions[ext]=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true},fileName:f}).outputText,f);
 const resolve=Module._resolveFilename,load=Module._load;
 let rol='ADMINISTRADOR',resolucion=null,llamadas=[];
+const configuracion={telegram_habilitado:false,telegram_chat_id:null,correo_habilitado:false,correo_destino:null,tipos:['tarea-fallida:'],tipos_disponibles:{'tarea-fallida:':'Tareas automáticas que fallaron','merma-vencida:':'Merma por vencimiento'},smtp_configurado:false,desde_aviso_id:0};
 Module._resolveFilename=function(n,...a){return resolve.call(this,n.startsWith('@/')?path.join(raiz,'frontend/src',n.slice(2)):n,...a);};
 Module._load=function(n,...a){
  if(n==='next/link')return {__esModule:true,default:({children,href,...p})=>React.createElement('a',{href,...p},children)};
  if(n==='@/components/layout/ProtectedShell')return {ProtectedShell:({children})=>children({token:'fixture',perfil:{rol}})};
- if(n==='@/services/http')return {solicitar:async(ruta,op)=>{llamadas.push({ruta,...op});if(op.method==='PATCH'){resolucion=op.body.resolucion;return {}; }return [{id:1,titulo:'Promoción sugerida pendiente de aprobación',leido:true,resolucion,creado_en:'2026-10-28T21:55:01Z',datos:{}}];}};
+ if(n==='@/services/http')return {solicitar:async(ruta,op)=>{llamadas.push({ruta,...op});if(op.method==='PATCH'){resolucion=op.body.resolucion;return {}; }if(ruta==='/notificaciones/configuracion')return op.method==='PUT'?{...configuracion,...op.body}:configuracion;if(ruta==='/notificaciones/envios')return [{id:4,aviso_id:1,titulo:'Falló la creación del plan y las compras',canal:'TELEGRAM',destino:'555',estado:'PENDIENTE_VERIFICACION',intentos:1,message_id:null,ultimo_error:'Sin confirmar',creado_en:null,enviado_en:null}];return [{id:1,titulo:'Promoción sugerida pendiente de aprobación',leido:true,resolucion,creado_en:'2026-10-28T21:55:01Z',datos:{enlace:{href:'/desperdicio',texto:'Ver merma registrada'}}}];}};
  return load.call(this,n,...a);
 };
 const Pagina=require('../frontend/src/app/notificaciones/page.tsx').default;
@@ -35,6 +36,10 @@ async function escribir(texto){const el=document.querySelector('textarea');await
  await ejecutar(()=>document.querySelector('form').dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true})));
  assert.deepEqual(llamadas.filter(x=>x.method==='PATCH').map(x=>x.body),[{leido:true,resolucion:'Revisión interna de prueba.'}]);
  assert.equal(document.querySelector('textarea'),null);assert.ok(document.body.textContent.includes('Revisión interna de prueba.'));
+ // Enlace genérico del aviso y panel de avisos externos (envío por verificar con conciliación).
+ assert.ok([...document.querySelectorAll('a')].some(a=>a.getAttribute('href')==='/desperdicio'&&a.textContent.includes('Ver merma registrada')));
+ assert.ok(document.body.textContent.includes('Avisos fuera de FoodSave')&&document.body.textContent.includes('Por verificar'));
+ assert.ok(boton('No llegó: reenviar')&&boton('Llegó'));
  rol='OPERADOR';llamadas=[];
  await ejecutar(()=>root.render(React.createElement(Pagina,{key:rol})));
  assert.equal(llamadas.length,0);assert.equal(document.querySelector('form'),null);

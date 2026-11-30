@@ -1,6 +1,41 @@
-# Estado verificado de desarrollo — versión 3 · 23-11-2026
+# Estado verificado de desarrollo — versión final · 29-11-2026
 
-## Corte vigente · 23-11-2026 · rama `v3-control`
+## Corte vigente · 29-11-2026 · rama `cierre-final`
+
+Rama creada desde `main` (`491963d`, PR #24). Implementa los módulos que quedaban en custodia y la evidencia cuantitativa para la entrega final. El corte del 23-11-2026 se conserva abajo como historia.
+
+### Estado por flujo
+
+| Flujo | Estado | Dónde |
+|---|---|---|
+| F01–F08 | Implementados (sin cambios de comportamiento en este corte) | Ver [flujos](../automatizacion/flujos-implementados.md) |
+| Cierre del día, control por desviación y aviso de fallo (V3) | Implementados | `ventas/cierre.py`, `pronosticos/control_desviacion.py`, `automatizaciones/avisos.py` |
+| **F09 Merma por vencimiento** | Implementado: baja automática cada 10 min y manual; movimiento `MERMA`; valor estimado; aviso | `desperdicio/` · migración `0025` |
+| **F10 Riesgo de excedente** | Implementado: simulación FEFO frente a la demanda esperada; aviso de riesgo alto | `excedentes/` |
+| **Producción frente al plan** | Implementado: cumplimiento, venta y merma de lo producido | `produccion/` |
+| **F11 Avisos externos** | Implementado: Telegram o correo con salida durable, reintentos y conciliación | `notificaciones/` · migración `0026` |
+| **Indicadores AS-IS / TO-BE** | Implementado: API y pantalla `/indicadores`; línea base histórica | `informes/indicadores.py`, `foodsave-ml/linea_base.py` |
+| **Escenarios A y B** | Pruebas de punta a punta y comprobación previa de la instalación | `test_escenarios_demo.py`, `scripts/verificar-demo.py` |
+
+### Verificación del corte
+
+- Suite completa del backend sobre PostgreSQL 16, Redis 7 y CatBoost reales: **367 pruebas correctas, 0 fallidas, 0 omitidas** y 6 subpruebas (29-11-2026). Registro: [evidencias/suite-backend-final-2026-11-29.log](evidencias/suite-backend-final-2026-11-29.log).
+- Pruebas nuevas: merma (4), excedentes (3), producción (1), avisos externos (4), indicadores (1) y escenarios A/B (3); `test_necesidades_m03.py` retira también las migraciones nuevas.
+- Complementarias: foodsave-ml 63, tienda backend 39, tienda frontend 13, siete verificaciones React con jsdom, `tsc` y `next build` (30 páginas). Registro: [evidencias/pruebas-complementarias-final-2026-11-29.log](evidencias/pruebas-complementarias-final-2026-11-29.log).
+- Migraciones: `upgrade head` hasta `0026`, `alembic check` sin diferencias, `downgrade 0024` y `upgrade head` correctos sobre PostgreSQL vacío.
+- Línea base: `comparar_linea_base.py` reproduce exactamente las cifras del modelo vigente (4 047 pares, WAPE 24,20 %, 6 840 faltantes, 11 161 sobrantes) y las compara con tres reglas manuales. [Resultados](../indicadores/linea-base.md).
+
+### Configuración nueva
+
+`MERMA_AUTOMATICA` (worker, 1 por defecto) y `SMTP_HOST`, `SMTP_PUERTO`, `SMTP_USUARIO`, `SMTP_CLAVE`, `SMTP_REMITENTE`, `SMTP_TLS` (opcionales). Ya están en `compose.yaml` y `.env.example`.
+
+### Pendiente
+
+- **Para la sustentación:** ejecutar `scripts/verificar-demo.py` en la instalación del grupo, correr los escenarios A y B del [guion](guion-sustentacion-final.md) y conservar capturas e IDs; registrar el ejercicio cronometrado de [medición de tiempos](../indicadores/medicion-tiempos.md).
+- **Operativo:** aplicar las migraciones `0025` y `0026` en la instalación habitual (`docker compose up --build`); repetir en la PC de respaldo.
+- **Fuera de alcance:** pagos reales, reembolsos, reentrenamiento sin aprobación humana, simuladores, WhatsApp y varias sucursales.
+
+## Corte histórico · 23-11-2026 · rama `v3-control`
 
 Rama creada desde `main` (`da1398c`, PR #21). Informe de la entrega: [entregables/FoodSave-informe-V3.pdf](../../entregables/FoodSave-informe-V3.pdf) (y `.docx`). Los cortes anteriores, desde «Corte histórico · 01-10-2026», se conservan solo como historia y **no describen el estado actual**.
 

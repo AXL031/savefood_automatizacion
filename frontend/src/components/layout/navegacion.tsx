@@ -51,6 +51,7 @@ export const ETAPAS: Etapa[] = [
       { href: "/automatizaciones", texto: "Automatización", icono: "automatizacion", ayuda: "Programa el ciclo automático y revisa ejecuciones." },
       { href: "/planificacion", texto: "Planes y faltantes", icono: "plan", ayuda: "Cuánto producir y qué falta comprar." },
       { href: "/operaciones", texto: "Operación diaria", icono: "operacion", ayuda: "Tandas, recepciones y vigilancia del stock." },
+      { href: "/produccion", texto: "Producción vs plan", icono: "check", ayuda: "Cumplimiento del plan, venta y merma." },
     ],
   },
   {
@@ -65,6 +66,7 @@ export const ETAPAS: Etapa[] = [
     id: "vender", numero: 5, titulo: "Vender", resumen: "Registra ventas y mueve excedentes.", color: "var(--ma-rojo)",
     pantallas: [
       { href: "/ventas", texto: "Caja e historial", icono: "venta", ayuda: "Tickets del día y cierres." },
+      { href: "/excedentes", texto: "Riesgo de excedentes", icono: "alerta", ayuda: "Stock que no alcanzaría a venderse a tiempo." },
       { href: "/promociones", texto: "Promociones sugeridas", icono: "promocion", ayuda: "Descuentos propuestos por lote." },
       { href: "/tienda-admin", texto: "Publicar en tienda", icono: "tienda", ayuda: "Catálogo y promociones de la tienda en línea." },
     ],
@@ -73,6 +75,8 @@ export const ETAPAS: Etapa[] = [
     id: "evaluar", numero: 6, titulo: "Evaluar", resumen: "Compara pronóstico y venta real.", color: "var(--ma-azul-oscuro)",
     pantallas: [
       { href: "/panel", texto: "Evaluación histórica", icono: "evaluacion", ayuda: "Error del modelo y cobertura." },
+      { href: "/indicadores", texto: "Indicadores AS-IS / TO-BE", icono: "chispa", ayuda: "Cuánto mejora el proceso con FoodSave." },
+      { href: "/desperdicio", texto: "Merma", icono: "alerta", ayuda: "Lo que se perdió sin venderse y su valor." },
       { href: "/informes", texto: "Reportes", icono: "reporte", ayuda: "Ventas, pronósticos y pedidos exportables." },
     ],
   },

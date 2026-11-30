@@ -1,5 +1,15 @@
 # Alcance vigente de FoodSave
 
+**29-11-2026 · Cierre final autorizado por el usuario (Kevin Bohorquez):** se implementan los módulos que quedaban como custodia y los indicadores para la entrega final, sobre la rama `cierre-final` desde `main`:
+
+- **Merma real** (`desperdicio`): baja automática de lotes vencidos cada 10 minutos y baja manual por daño o calidad, con movimiento `MERMA`, valor estimado y resumen. [Contrato](api/contrato-desperdicio.md); migración `0025`.
+- **Riesgo de excedente** (`excedentes`): stock vendible frente a la demanda esperada hasta el límite de venta, simulación FEFO y aviso de riesgo alto. No es predicción intradía: usa el pronóstico del día o el promedio de 7 días. [Contrato](api/contrato-excedentes.md).
+- **Producción frente al plan** (`produccion`): cumplimiento por plan, venta del día y merma de lo ingresado. [Contrato](api/contrato-produccion.md).
+- **Avisos externos** (`notificaciones`): reenvío de avisos críticos al administrador por Telegram o correo con salida durable. [Contrato](api/contrato-notificaciones-externas.md); migración `0026`.
+- **Indicadores AS-IS / TO-BE** (`informes/indicadores.py`) y **línea base ingenua** (`foodsave-ml/linea_base.py`). [Contrato](api/contrato-indicadores.md) y [resultados](indicadores/README.md).
+
+Siguen fuera: pagos reales, reembolsos, reentrenamiento sin aprobación humana, simuladores de jornada, WhatsApp, varias sucursales y despliegue comercial. Las notas siguientes se conservan como historial.
+
 **28-10-2026 · Acoplamiento autorizado de Bohorquez:** producción explícita por tandas, recepción asistida/respuesta de proveedor y avisos/monitor incorporados según [contrato](api/contrato-operacion-integrada.md). Se conservan caja e ingresos múltiples; aprobación interna de promociones sin publicación a tienda. Tienda independiente por HTTP y Payme, cierre/ML y simuladores mantienen su alcance previo. Esta ampliación sustituye únicamente la exclusión anterior de producción física.
 
 

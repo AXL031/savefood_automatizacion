@@ -28,7 +28,8 @@ from app.core.base import Base
 TIPO_APERTURA = "APERTURA"
 TIPO_AJUSTE = "AJUSTE"
 TIPO_RECEPCION = "RECEPCION"
-TIPOS_MOVIMIENTO = (TIPO_APERTURA, TIPO_AJUSTE, TIPO_RECEPCION, "VENTA", "ANULA_VENTA", "ENTRADA", "PRODUCCION")
+TIPO_MERMA = "MERMA"
+TIPOS_MOVIMIENTO = (TIPO_APERTURA, TIPO_AJUSTE, TIPO_RECEPCION, "VENTA", "ANULA_VENTA", "ENTRADA", "PRODUCCION", TIPO_MERMA)
 
 
 class LoteIngrediente(Base):
@@ -89,7 +90,8 @@ class MovimientoInventario(Base):
             name="ck_movimiento_inventario_delta_entero_producto",
         ),
         CheckConstraint("saldo_resultante >= 0", name="ck_movimiento_inventario_saldo"),
-        CheckConstraint("tipo in ('APERTURA', 'AJUSTE', 'RECEPCION', 'VENTA', 'ANULA_VENTA', 'ENTRADA', 'PRODUCCION')", name="ck_movimiento_inventario_tipo"),
+        CheckConstraint("tipo in ('APERTURA', 'AJUSTE', 'RECEPCION', 'VENTA', 'ANULA_VENTA', 'ENTRADA', 'PRODUCCION', 'MERMA')", name="ck_movimiento_inventario_tipo"),
+        CheckConstraint("tipo <> 'MERMA' OR delta < 0", name="ck_movimiento_merma_salida"),
         CheckConstraint("tipo <> 'PRODUCCION' OR ((lote_producto_id IS NOT NULL AND delta > 0) OR (lote_ingrediente_id IS NOT NULL AND delta < 0))", name="ck_movimiento_produccion_signo"),
         CheckConstraint("tipo <> 'ENTRADA' OR (lote_producto_id IS NOT NULL AND delta > 0)", name="ck_movimiento_entrada_producto"),
         CheckConstraint("tipo NOT IN ('VENTA','ANULA_VENTA') OR (lote_producto_id IS NOT NULL AND ((tipo='VENTA' AND delta < 0) OR (tipo='ANULA_VENTA' AND delta > 0)))", name="ck_movimiento_venta_producto"),

@@ -34,6 +34,21 @@ celery_app.conf.update(
             "schedule": 600.0,
             "options": {"expires": 600},
         },
+        "registrar-merma-vencida": {
+            "task": "foodsave.registrar_merma_vencida",
+            "schedule": 600.0,
+            "options": {"expires": 600},
+        },
+        "revisar-riesgo-excedente": {
+            "task": "foodsave.revisar_riesgo_excedente",
+            "schedule": 600.0,
+            "options": {"expires": 600},
+        },
+        "notificar-avisos-externos": {
+            "task": "foodsave.notificar_avisos_externos",
+            "schedule": 30.0,
+            "options": {"expires": 30},
+        },
         "despachar-programaciones-demo": {
             "task": "foodsave.despachar_pendientes",
             "schedule": 30.0,
@@ -90,3 +105,31 @@ def cerrar_jornada_anterior():
     with SessionLocal.begin() as sesion:
         resultado = cerrar_dia_anterior(sesion)
         return resultado.como_dict() if resultado else None
+
+
+@celery_app.task(name="foodsave.registrar_merma_vencida", ignore_result=True)
+def registrar_merma_vencida():
+    """Da de baja como merma el saldo de los lotes vencidos en la fecha operativa."""
+    if os.getenv("MERMA_AUTOMATICA", "1") != "1":
+        return None
+    from app.core.base_datos import SessionLocal
+    from app.modules.desperdicio.servicio import registrar_merma_vencida as registrar
+    with SessionLocal.begin() as sesion:
+        return registrar(sesion).como_dict()
+
+
+@celery_app.task(name="foodsave.revisar_riesgo_excedente", ignore_result=True)
+def revisar_riesgo_excedente():
+    """Avisa los productos cuyo stock no alcanzará a venderse antes de su límite."""
+    from app.core.base_datos import SessionLocal
+    from app.modules.excedentes.servicio import avisar_riesgo_alto
+    with SessionLocal.begin() as sesion:
+        return avisar_riesgo_alto(sesion)
+
+
+@celery_app.task(name="foodsave.notificar_avisos_externos", ignore_result=True)
+def notificar_avisos_externos():
+    """Reenvía al administrador los avisos críticos configurados (Telegram o correo)."""
+    from app.core.base_datos import SessionLocal
+    from app.modules.notificaciones.servicio import procesar
+    return procesar(SessionLocal)

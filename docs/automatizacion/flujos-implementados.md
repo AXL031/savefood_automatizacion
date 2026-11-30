@@ -228,15 +228,66 @@ flowchart TD
 
 **Fuentes:** [recepciones](../../backend/app/modules/compras/recepciones.py), [Inventario](../../backend/app/modules/inventario/servicio.py), [contrato](../api/contrato-pedidos.md) y [pruebas de recepción](../../backend/tests/integration/test_recepcion_compras.py).
 
+## F09. Merma por vencimiento (cierre final)
+
+Beat ejecuta `foodsave.registrar_merma_vencida` cada **10 minutos**; el administrador también puede pulsar «Dar de baja lotes vencidos ahora» en Merma.
+
+```mermaid
+flowchart TD
+    A["Beat: cada 10 minutos"] --> B["Leer lotes con saldo de la fecha operativa"]
+    B --> C{"¿Pasó su límite de venta, su día 5 o la caducidad del insumo?"}
+    C -->|No| A
+    C -->|Sí| D{"¿Tiene reserva activa de la tienda?"}
+    D -->|Sí| E["Omitir hasta la siguiente revisión"]
+    D -->|No| F["Movimiento MERMA por todo el saldo y registro con valor estimado"]
+    F --> G["Aviso «Merma por vencimiento» en la bandeja"]
+```
+
+**Fuentes:** [servicio](../../backend/app/modules/desperdicio/servicio.py), [contrato](../api/contrato-desperdicio.md) y [pruebas](../../backend/tests/integration/test_desperdicio_merma.py).
+
+## F10. Riesgo de excedente (cierre final)
+
+Beat ejecuta `foodsave.revisar_riesgo_excedente` cada **10 minutos**. Solo lee y avisa: no cambia stock ni planes.
+
+```mermaid
+flowchart TD
+    A["Beat: cada 10 minutos"] --> B["Stock vendible por lote y producto"]
+    B --> C["Demanda diaria: pronóstico del día, promedio del historial o de tickets de 7 días"]
+    C --> D["Simular la venta FEFO día por día hasta el límite de cada lote"]
+    D --> E{"¿Excedente ≥ 3 u. y ≥ 30 % del stock?"}
+    E -->|No| F["Nivel BAJO o MEDIO visible en la pantalla"]
+    E -->|Sí| G["Aviso «Riesgo de excedente» con la acción sugerida (una vez por producto y día)"]
+```
+
+**Fuentes:** [servicio](../../backend/app/modules/excedentes/servicio.py), [contrato](../api/contrato-excedentes.md) y [pruebas](../../backend/tests/integration/test_excedentes_riesgo.py).
+
+## F11. Avisos externos al administrador (cierre final)
+
+Beat ejecuta `foodsave.notificar_avisos_externos` cada **30 segundos**.
+
+```mermaid
+flowchart TD
+    A["Beat: cada 30 segundos"] --> B{"¿Canal habilitado y aviso nuevo de un tipo elegido?"}
+    B -->|No| A
+    B -->|Sí| C["Reservar envío PENDIENTE (único por aviso y canal)"]
+    C --> D["Marcar ENVIANDO y confirmar antes de la red"]
+    D --> E{"¿Resultado de Telegram o SMTP?"}
+    E -->|Confirmado| F["ENVIADA con message_id"]
+    E -->|Rechazo y quedan intentos| G["PENDIENTE con espera de 60 y 120 s"]
+    E -->|Rechazo sin intentos| H["FALLIDA con motivo"]
+    E -->|Incierto| I["PENDIENTE_VERIFICACION: el administrador concilia"]
+```
+
+**Fuentes:** [servicio](../../backend/app/modules/notificaciones/servicio.py), [contrato](../api/contrato-notificaciones-externas.md) y [pruebas](../../backend/tests/integration/test_notificaciones_externas.py).
+
 ## Lo que no debe dibujarse como automatización ya disponible
 
 | Funcionalidad | Estado / relación con estos flujos |
 |---|---|
-| Ventas en vivo por ticket y día completo acelerado a cinco minutos | Solo [plan documental](../equipo/plan-ventas-vivo-simulacion.md); no hay reloj de jornada ni simulador implementados. La corrección de ventas históricas de F04 sí existe. |
-| Descontar stock por venta o consumir ingredientes por producción física | Pendiente; generar plan, pedido o pronóstico no mueve inventario. |
-| Cierre diario operativo y recurrencia indefinida con ventas actuales | Pendiente; el calendario histórico es finito y la inferencia usa la prueba reservada del modelo. |
-| Publicar descuentos/promociones automáticamente | Pendiente; F05 solo recomienda. |
-| WhatsApp | Pendiente de configuración externa y adaptador; el canal implementado es Telegram. |
+| Simulador de jornada acelerada | Fuera de alcance; las ventas reales llegan por caja y tienda y el cierre del día las lleva al historial. |
+| Reentrenamiento sin aprobación humana | Fuera de alcance: la desviación del pronóstico avisa y el administrador decide entrenar. |
+| Publicar promociones sin aprobación | No ocurre: F05 sugiere; solo una promoción aprobada se publica en la tienda. |
+| WhatsApp | Pendiente: los avisos externos usan Telegram o correo y la salida admite otro adaptador. |
 | Crear ofertas al importar los CSV o copiar la carpeta | No ocurre; usar la [guía de proveedores para otra PC](../../datos_carga/referencias/replicar_proveedores_otra_pc.md). |
 
 ## Evidencia y mantenimiento
