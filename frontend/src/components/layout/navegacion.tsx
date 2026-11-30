@@ -65,6 +65,7 @@ export const ETAPAS: Etapa[] = [
     id: "vender", numero: 5, titulo: "Vender", resumen: "Registra ventas y mueve excedentes.", color: "var(--ma-rojo)",
     pantallas: [
       { href: "/ventas", texto: "Caja e historial", icono: "venta", ayuda: "Tickets del día y cierres." },
+      { href: "/excedentes", texto: "Riesgo de excedentes", icono: "alerta", ayuda: "Stock que no alcanzaría a venderse a tiempo." },
       { href: "/promociones", texto: "Promociones sugeridas", icono: "promocion", ayuda: "Descuentos propuestos por lote." },
       { href: "/tienda-admin", texto: "Publicar en tienda", icono: "tienda", ayuda: "Catálogo y promociones de la tienda en línea." },
     ],

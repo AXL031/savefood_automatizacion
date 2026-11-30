@@ -54,6 +54,7 @@ const EXITOS: [RegExp, string][] = [
   [/\/anular$/, "Ticket anulado"],
   [/\/ventas\/cierres$/, "Cierre del día registrado"],
   [/\/desperdicio\/mermas$/, "Merma registrada"],
+  [/\/excedentes\/revisar$/, "Revisión de excedentes terminada"],
   [/\/desperdicio\/revisar-vencidos$/, "Revisión de lotes vencidos terminada"],
   [/\/ventas\/tickets$/, "Ticket registrado"],
   [/\/ventas\/cotizaciones$/, "Cotización calculada"],
