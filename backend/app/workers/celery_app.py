@@ -44,6 +44,11 @@ celery_app.conf.update(
             "schedule": 600.0,
             "options": {"expires": 600},
         },
+        "notificar-avisos-externos": {
+            "task": "foodsave.notificar_avisos_externos",
+            "schedule": 30.0,
+            "options": {"expires": 30},
+        },
         "despachar-programaciones-demo": {
             "task": "foodsave.despachar_pendientes",
             "schedule": 30.0,
@@ -120,3 +125,11 @@ def revisar_riesgo_excedente():
     from app.modules.excedentes.servicio import avisar_riesgo_alto
     with SessionLocal.begin() as sesion:
         return avisar_riesgo_alto(sesion)
+
+
+@celery_app.task(name="foodsave.notificar_avisos_externos", ignore_result=True)
+def notificar_avisos_externos():
+    """Reenvía al administrador los avisos críticos configurados (Telegram o correo)."""
+    from app.core.base_datos import SessionLocal
+    from app.modules.notificaciones.servicio import procesar
+    return procesar(SessionLocal)
