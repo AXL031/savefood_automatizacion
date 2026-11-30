@@ -1,5 +1,17 @@
 # Rutas HTTP: existentes y objetivo del prototipo
 
+## Cierre final · 29-11-2026 · Implementadas
+
+| Ruta | Autorización | Contrato |
+|---|---|---|
+| `GET /desperdicio/resumen`, `GET /desperdicio/registros` | Bearer | [Merma](contrato-desperdicio.md) |
+| `POST /desperdicio/mermas`, `POST /desperdicio/revisar-vencidos` | Administrador | [Merma](contrato-desperdicio.md) |
+| `GET /excedentes/riesgo` | Bearer | [Excedentes](contrato-excedentes.md) |
+| `POST /excedentes/revisar` | Administrador | [Excedentes](contrato-excedentes.md) |
+| `GET /produccion/cumplimiento` | Bearer | [Producción](contrato-produccion.md) |
+| `GET`, `PUT /notificaciones/configuracion`; `GET /notificaciones/envios`; `POST /notificaciones/envios/{id}/conciliar`; `POST /notificaciones/prueba` | Administrador | [Avisos externos](contrato-notificaciones-externas.md) |
+| `GET /informes/indicadores` | Bearer | [Indicadores](contrato-indicadores.md) |
+
 ## Caja presencial · 26-10-2026 · Implementada
 
 [Contrato vigente](contrato-caja-presencial.md): precios, cotización, registro/consulta de tickets, recuperación y anulación limitada; router anterior al histórico dinámico. Integración de tienda, promociones comerciales, cierre y ML siguen como [diseño posterior](contrato-ventas-operativas.md).

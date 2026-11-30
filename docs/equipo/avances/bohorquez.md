@@ -6,6 +6,8 @@ Leer [dependencias](../dependencias.md) y [reglas del registro](README.md). Este
 
 ## Resumen vigente
 
+- **29-11-2026 · Cierre final (rama `cierre-final` desde `main`):** implementados merma real, riesgo de excedente, producción frente al plan, avisos externos por Telegram o correo, indicadores AS-IS / TO-BE y línea base ingenua del pronóstico; pruebas de punta a punta de los escenarios A y B y comprobación previa de la instalación. Migraciones `0025_desperdicio_merma` y `0026_notificaciones_externas`. Suite backend: 367 correctas sobre PostgreSQL, Redis y CatBoost. Detalle en la bitácora del 29-11-2026 y en el [estado vigente](../estado-desarrollo.md).
+
 - **20-10-2026 · Entrega por commits autorizada por el usuario:** cambios separados en [f66d1a2](https://github.com/AXL031/savefood_automatizacion/commit/f66d1a2) (backend, reevaluacion y contratos); [7ff08de](https://github.com/AXL031/savefood_automatizacion/commit/7ff08de) (pruebas de regresion y guias); [9fb094c](https://github.com/AXL031/savefood_automatizacion/commit/9fb094c) (diseno web y analitica). Los registros, contratos y auditoria se entregan en un cuarto commit documental. Rama de publicacion: `bohorquez`; sin PR ni integracion en `main`. La evidencia de pruebas del corte se conserva; esta entrega Git no ejecuta nuevas pruebas ni despliega servicios.
 
 - **20-10-2026 · Codex a solicitud del usuario, prioridad K03/K04 y diseño:** implementación local verificada de corrección→reevaluación transaccional, consumo exacto de revisiones, indicadores pendientes, filtros temporales y archivo completo de modelos/corridas. Inicio, Pronósticos, Evaluación y Reportes rediseñados con navegación común, tarjetas de métricas, gráfico por calendario/teclado, búsqueda y detalle de productos, partición visual y diseño móvil sin desbordamiento. Coordinación E01/E02/E04 con [Sanchez](sanchez.md) y A03/A04 con [Cueva](cueva.md); cada integrante conserva sus responsabilidades. [Contrato vigente](../../api/contratos.md#k03k04-y-frontera-e01--20-10-2026).
@@ -19,6 +21,16 @@ Leer [dependencias](../dependencias.md) y [reglas del registro](README.md). Este
 - **Siguiente paso:** revisar los cambios locales y completar CI remoto, reproducción en otra PC y prueba Telegram real autorizada. La instalación habitual ya está actualizada y activa. Cambios locales, sin commit ni publicación.
 
 ## Bitácora
+
+### 29-11-2026 America/Bogota — Cierre final del proyecto
+
+- **Autor/alcance:** Kevin Bohorquez con asistencia de Claude Code, por solicitud del usuario de completar todo lo pendiente para la entrega final, incluidos módulos de otros responsables (Vera: merma, excedentes, producción; Cueva: avisos externos). Las responsabilidades del reparto se conservan en las guías de cada carpeta.
+- **Comportamiento disponible:** `/desperdicio` (merma automática y manual), `/excedentes` (riesgo por lote con FEFO), `/produccion` (cumplimiento del plan), avisos externos en `/notificaciones`, `/indicadores` (AS-IS / TO-BE en vivo y referencia histórica). Beat suma tres tareas: `registrar_merma_vencida` y `revisar_riesgo_excedente` (600 s) y `notificar_avisos_externos` (30 s).
+- **Contratos:** [merma](../../api/contrato-desperdicio.md), [excedentes](../../api/contrato-excedentes.md), [producción](../../api/contrato-produccion.md), [avisos externos](../../api/contrato-notificaciones-externas.md), [indicadores](../../api/contrato-indicadores.md); catálogo de [21 reglas ECA](../../automatizacion/reglas-eca.md).
+- **Migraciones:** `0025_desperdicio_merma` (movimiento `MERMA`, `registro_merma`) y `0026_notificaciones_externas`; puente de conciliación y pruebas de cabeza actualizados.
+- **Pruebas ejecutadas:** backend 367 correctas (registro en `evidencias/`); foodsave-ml 63; tienda 39 + 13; jsdom 7; `tsc` y `next build`; `alembic check`. Comprobación previa probada contra una API local vacía.
+- **Línea base:** `foodsave-ml/comparar_linea_base.py`; resultados en `docs/indicadores/linea-base.md`.
+- **Siguiente:** revisar y abrir PR de `cierre-final` hacia `main`; aplicar migraciones en la instalación habitual; ensayar el guion de sustentación.
 
 ### 20-10-2026 America/Bogota — Separacion y entrega Git
 
