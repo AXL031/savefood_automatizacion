@@ -1,40 +1,29 @@
-# Guía de desarrollo — Notificaciones externas futuras
+# Guía de desarrollo — Avisos externos
 
 **Carpeta:** `backend/app/modules/notificaciones`.
 
-**Responsable:** Axel Cueva. Custodia documental de una función posterior.
+**Responsable:** Axel Cueva. Implementado en el cierre final por coordinación de Kevin Bohorquez.
 
-**Bloque:** Acceso, configuración y motor de automatizaciones.
+**Bloque:** Acceso, configuración, motor de automatización y avisos.
 
 ## Leer antes de trabajar
 
 - [Instrucciones para IA](../../../../AGENTS.md).
 - [Reparto vigente y criterios de entrega](../../../../docs/equipo/responsabilidades.md).
-- [Dependencias entre integrantes](../../../../docs/equipo/dependencias.md).
-- [Alcance de la demo](../../../../docs/guia-inicio-desarrollo.md).
+- [Contrato](../../../../docs/api/contrato-notificaciones-externas.md).
 
-## Punto de partida
+## Estado
 
-La carpeta contiene documentación o estructura de destino; su existencia no declara API, página o servicio implementado. Consultar el resumen vigente de [Axel Cueva](../../../../docs/equipo/avances/cueva.md) para el último estado.
+Implementado. `configuracion_notificacion` y `notificacion_externa` (migración `0026_notificaciones_externas`). Beat ejecuta `foodsave.notificar_avisos_externos` cada 30 s: encola los avisos nuevos de los tipos elegidos y los entrega por Telegram (bot de Proveedores) o correo SMTP.
 
-## Alcance de esta carpeta
+## Trabajo en esta carpeta
 
-Las ejecuciones muestran estado/error dentro de FoodSave. Un centro genérico de avisos queda para otra etapa.
-
-## Trabajo permitido en esta etapa
-
-1. Mantener referencia y guía alineadas con el alcance.
-2. No crear rutas, tablas o acciones operativas por la sola existencia de este directorio.
-3. Si se amplía el alcance, actualizar contrato, reparto y dependencias antes de implementar.
-
-## Contrato necesario al ampliar
-
-Definir destinatarios, canales y deduplicación. Los pedidos Telegram actuales pertenecen a Compras/Aguirre, no a este módulo. Dependencias previstas: Eventos de automatización y preferencias futuras.
-
-## Criterio de entrega actual
-
-La función se presenta como futura/no implementada y no altera datos ni expone un éxito ficticio. El trabajo futuro no se suma a la carga de la demo.
+1. El efecto externo siempre va fuera de una transacción abierta: marcar ENVIANDO, confirmar, enviar y registrar el resultado en otra transacción.
+2. Un resultado incierto queda PENDIENTE_VERIFICACION y solo el administrador lo concilia; no reintentar a ciegas.
+3. Activar el reenvío fija `desde_aviso_id`: nunca reenviar el historial.
+4. Las credenciales SMTP viven en variables de entorno; nunca en la base ni en respuestas.
+5. Pruebas: `backend/tests/integration/test_notificaciones_externas.py`.
 
 ## Documentar el avance y entregar al siguiente
 
-Al finalizar un avance significativo, actualizar [el registro del responsable](../../../../docs/equipo/avances/cueva.md) siguiendo [la plantilla](../../../../docs/equipo/avances/README.md): resumen vigente, tarea, comportamiento disponible, contrato/ejemplo, archivos clave, pruebas, bloqueos y próximo consumidor. En carpetas compartidas, el autor del dominio registra en su propio archivo y enlaza la coordinación. Actualizar esta guía y el contrato si cambian. No dejar el único resumen en el chat.
+Al cambiar este bloque, actualizar [el registro de avance](../../../../docs/equipo/avances/bohorquez.md), el contrato y esta guía. No dejar el único resumen en el chat.
