@@ -1,0 +1,138 @@
+{
+  "filas_comunes": 5066,
+  "filas_excluidas_sin_referencia": 0,
+  "resultados": [
+    {
+      "metodo": "mismo_dia_semana_anterior",
+      "filas_sin_estimacion": 0,
+      "metricas": {
+        "total_pronosticados": 5066,
+        "pares_evaluables": 4047,
+        "productos_excluidos": 1019,
+        "cobertura_pct": 79.89,
+        "mae": 5.9857,
+        "wape_pct": 32.56,
+        "dentro_mas_menos_20_pct": 33.93,
+        "dentro_mas_menos_10_pct": 21.67,
+        "suma_errores_absolutos": 24224.0,
+        "suma_reales": 74387.0
+      },
+      "errores": {
+        "unidades_faltantes": 12051.0,
+        "unidades_sobrantes": 12173.0,
+        "costo_relativo_2_a_1": 36275.0,
+        "dias_total_por_debajo_de_la_venta": 46,
+        "dias_evaluados": 90
+      }
+    },
+    {
+      "metodo": "promedio_7_dias",
+      "filas_sin_estimacion": 0,
+      "metricas": {
+        "total_pronosticados": 5066,
+        "pares_evaluables": 4047,
+        "productos_excluidos": 1019,
+        "cobertura_pct": 79.89,
+        "mae": 5.4712,
+        "wape_pct": 29.77,
+        "dentro_mas_menos_20_pct": 38.0,
+        "dentro_mas_menos_10_pct": 22.86,
+        "suma_errores_absolutos": 22142.0,
+        "suma_reales": 74387.0
+      },
+      "errores": {
+        "unidades_faltantes": 11060.0,
+        "unidades_sobrantes": 11082.0,
+        "costo_relativo_2_a_1": 33202.0,
+        "dias_total_por_debajo_de_la_venta": 36,
+        "dias_evaluados": 90
+      }
+    },
+    {
+      "metodo": "venta_de_ayer",
+      "filas_sin_estimacion": 0,
+      "metricas": {
+        "total_pronosticados": 5066,
+        "pares_evaluables": 4047,
+        "productos_excluidos": 1019,
+        "cobertura_pct": 79.89,
+        "mae": 5.9812,
+        "wape_pct": 32.54,
+        "dentro_mas_menos_20_pct": 35.61,
+        "dentro_mas_menos_10_pct": 22.76,
+        "suma_errores_absolutos": 24206.0,
+        "suma_reales": 74387.0
+      },
+      "errores": {
+        "unidades_faltantes": 12130.0,
+        "unidades_sobrantes": 12076.0,
+        "costo_relativo_2_a_1": 36336.0,
+        "dias_total_por_debajo_de_la_venta": 50,
+        "dias_evaluados": 90
+      }
+    },
+    {
+      "metodo": "catboost",
+      "filas_sin_estimacion": 0,
+      "metricas": {
+        "total_pronosticados": 5066,
+        "pares_evaluables": 4047,
+        "productos_excluidos": 1019,
+        "cobertura_pct": 79.89,
+        "mae": 4.448,
+        "wape_pct": 24.2,
+        "dentro_mas_menos_20_pct": 39.63,
+        "dentro_mas_menos_10_pct": 23.05,
+        "suma_errores_absolutos": 18001.0,
+        "suma_reales": 74387.0
+      },
+      "errores": {
+        "unidades_faltantes": 6840.0,
+        "unidades_sobrantes": 11161.0,
+        "costo_relativo_2_a_1": 24841.0,
+        "dias_total_por_debajo_de_la_venta": 24,
+        "dias_evaluados": 90
+      }
+    }
+  ],
+  "descripcion_metodos": {
+    "mismo_dia_semana_anterior": "Repite la venta del mismo día de la semana anterior",
+    "promedio_7_dias": "Promedio de las ventas conocidas de los 7 días previos",
+    "venta_de_ayer": "Repite la venta del día anterior"
+  },
+  "mejora_modelo_vs_mismo_dia_semana_anterior": {
+    "wape_pct": {
+      "linea_base": 32.56,
+      "modelo": 24.2,
+      "variacion_relativa_pct": -25.68
+    },
+    "mae": {
+      "linea_base": 5.9857,
+      "modelo": 4.448,
+      "variacion_relativa_pct": -25.69
+    },
+    "unidades_faltantes": {
+      "linea_base": 12051.0,
+      "modelo": 6840.0,
+      "variacion_relativa_pct": -43.24
+    },
+    "unidades_sobrantes": {
+      "linea_base": 12173.0,
+      "modelo": 11161.0,
+      "variacion_relativa_pct": -8.31
+    },
+    "costo_relativo_2_a_1": {
+      "linea_base": 36275.0,
+      "modelo": 24841.0,
+      "variacion_relativa_pct": -31.52
+    }
+  },
+  "generado_en": "2026-11-30T00:24:47+00:00",
+  "version_modelo": "comparacion-linea-base",
+  "tramo_prueba": {
+    "inicio": "2022-07-01",
+    "fin": "2022-09-30"
+  },
+  "filas_elegibles": 5066,
+  "nota": "Comparación exploratoria: el tramo de prueba ya se inspeccionó durante el desarrollo. La línea base representa reglas de estimación manual; no es una medición de campo del proceso AS-IS."
+}

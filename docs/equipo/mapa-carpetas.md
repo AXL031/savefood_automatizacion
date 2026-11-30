@@ -70,6 +70,7 @@ El arranque Windows de la raíz pertenece a A04: [iniciar-foodsave.cmd](../../in
 | `docs/equipo` | Axel Cueva | Compartida; coordinación | [Abrir](GUIA_DESARROLLO.md) |
 | `docs/equipo/avances` | Axel Cueva | Compartida; coordinación | [Abrir](avances/GUIA_DESARROLLO.md) |
 | `docs/funcionalidades` | Axel Cueva | Compartida; coordinación | [Abrir](../funcionalidades/GUIA_DESARROLLO.md) |
+| `docs/indicadores` | Kevin Bohorquez | Compartida; coordinación | [Abrir](../indicadores/GUIA_DESARROLLO.md) |
 | `foodsave-ml` | Kevin Bohorquez | Compartida; coordinación | [Abrir](../../foodsave-ml/GUIA_DESARROLLO.md) |
 | `foodsave-ml/notebooks` | Kevin Bohorquez | Compartida; coordinación | [Abrir](../../foodsave-ml/notebooks/GUIA_DESARROLLO.md) |
 | `foodsave-ml/tests` | Kevin Bohorquez | Compartida; coordinación | [Abrir](../../foodsave-ml/tests/GUIA_DESARROLLO.md) |
