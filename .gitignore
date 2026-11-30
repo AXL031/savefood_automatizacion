@@ -3,6 +3,7 @@
 telegram_secrets/
 .env.*
 !.env.example
+!.env.demo.example
 
 # Interfaz
 node_modules/

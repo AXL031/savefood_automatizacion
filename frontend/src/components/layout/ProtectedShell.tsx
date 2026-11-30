@@ -11,6 +11,7 @@ import { MarcaFoodSave } from "@/components/ui/MarcaFoodSave";
 import { Avisos } from "@/components/ui/Avisos";
 import { CampanaAvisos } from "./CampanaAvisos";
 import { MarcoPagina } from "./MarcoPagina";
+import { BandaSimulacion } from "@/features/simulacion/BandaSimulacion";
 import { ETAPAS, ETAPAS_CICLO, GUIA, INICIO, Icono, coincide, ubicar, visibles, type NombreIcono } from "./navegacion";
 
 export type ContextoSesion = { token: string; perfil: Perfil; negocio: Negocio; actualizarNegocioLocal: (valor: Negocio) => void; actualizarPerfilLocal: (valor: Perfil) => void };
@@ -274,7 +275,7 @@ export function ProtectedShell({ titulo, descripcion, children }: Props) {
   useEffect(() => { setVolverFlujo(new URLSearchParams(window.location.search).get("volver") === "automatizaciones"); }, [ruta]);
   if (!contexto) return null;
   return <MarcoPagina titulo={titulo} descripcion={descripcion} ruta={ruta} esAdmin={contexto.perfil.rol === "ADMINISTRADOR"}
-    retorno={volverFlujo && <p className="return-flow"><Link href="/automatizaciones">← Continuar configurando mi automatización</Link><span>Tu selección está guardada.</span></p>}>
+    retorno={<><BandaSimulacion token={contexto.token} />{volverFlujo && <p className="return-flow"><Link href="/automatizaciones">← Continuar configurando mi automatización</Link><span>Tu selección está guardada.</span></p>}</>}>
     {children(contexto)}
   </MarcoPagina>;
 }

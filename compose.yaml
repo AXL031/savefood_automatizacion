@@ -49,7 +49,14 @@ services:
       DATABASE_URL: postgresql+psycopg://foodsave:${POSTGRES_PASSWORD}@postgres:5432/foodsave
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
-      FRONTEND_ORIGIN: http://localhost:3000
+      FRONTEND_ORIGIN: http://localhost:${FOODSAVE_PUERTO_WEB:-3000}
+      PRONOSTICO_OPERACION_CONTINUA: ${PRONOSTICO_OPERACION_CONTINUA:-0}
+      SIMULACION_HABILITADA: ${SIMULACION_HABILITADA:-0}
+      SIMULACION_DATOS_DIR: /code/datos_carga
+      SIMULACION_FECHA_OBJETIVO_CARGA: ${SIMULACION_FECHA_OBJETIVO_CARGA:-2026-09-30}
+      SIMULACION_FECHA_STOCK_CARGA: ${SIMULACION_FECHA_STOCK_CARGA:-2026-09-29}
+      SIMULACION_ADMIN_CORREO: ${SIMULACION_ADMIN_CORREO:-}
+      SIMULACION_ADMIN_CLAVE: ${SIMULACION_ADMIN_CLAVE:-}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CONFIG_DIR: /code/telegram_secrets
       MODEL_ARTIFACT_DIR: /code/model_artifacts
@@ -65,8 +72,9 @@ services:
     volumes:
       - model_artifacts:/code/model_artifacts:ro
       - telegram_secrets:/code/telegram_secrets
+      - ./datos_carga:/code/datos_carga:ro
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${FOODSAVE_PUERTO_API:-8000}:8000"
     depends_on:
       migraciones:
         condition: service_completed_successfully
@@ -94,6 +102,13 @@ services:
       DESVIACION_WAPE_UMBRAL: ${DESVIACION_WAPE_UMBRAL:-35}
       DESVIACION_MIN_PARES: ${DESVIACION_MIN_PARES:-5}
       MERMA_AUTOMATICA: ${MERMA_AUTOMATICA:-1}
+      PRONOSTICO_OPERACION_CONTINUA: ${PRONOSTICO_OPERACION_CONTINUA:-0}
+      SIMULACION_HABILITADA: ${SIMULACION_HABILITADA:-0}
+      SIMULACION_DATOS_DIR: /code/datos_carga
+      SIMULACION_FECHA_OBJETIVO_CARGA: ${SIMULACION_FECHA_OBJETIVO_CARGA:-2026-09-30}
+      SIMULACION_FECHA_STOCK_CARGA: ${SIMULACION_FECHA_STOCK_CARGA:-2026-09-29}
+      SIMULACION_ADMIN_CORREO: ${SIMULACION_ADMIN_CORREO:-}
+      SIMULACION_ADMIN_CLAVE: ${SIMULACION_ADMIN_CLAVE:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PUERTO: ${SMTP_PUERTO:-587}
       SMTP_USUARIO: ${SMTP_USUARIO:-}
@@ -103,6 +118,7 @@ services:
     volumes:
       - model_artifacts:/code/model_artifacts
       - telegram_secrets:/code/telegram_secrets:ro
+      - ./datos_carga:/code/datos_carga:ro
     depends_on:
       migraciones:
         condition: service_completed_successfully
@@ -145,10 +161,10 @@ services:
     build:
       context: ./frontend
       args:
-        NEXT_PUBLIC_API_URL: http://localhost:8000
+        NEXT_PUBLIC_API_URL: http://localhost:${FOODSAVE_PUERTO_API:-8000}
         NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${FOODSAVE_PUERTO_WEB:-3000}:3000"
     depends_on:
       - api
 

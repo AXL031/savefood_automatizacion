@@ -9,7 +9,7 @@ from app.modules.automatizaciones.modelos import ConfiguracionFlujo, EjecucionAu
 from app.modules.automatizaciones.servicio import programar_ejecucion
 from app.modules.negocios.servicio import zona_horaria_negocio
 from app.modules.productos.servicio import productos_activos, listar_skus_bakery
-from app.modules.pronosticos.servicio import modelo_listo
+from app.modules.pronosticos.servicio import fecha_pronosticable, modelo_listo, operacion_continua
 from app.modules.recetas.servicio import recetas_activas
 from app.modules.inventario.servicio import consultar_disponibilidad
 from app.modules.ingredientes.servicio import obtener_ingredientes
@@ -45,9 +45,10 @@ def comprobar(sesion: Session, datos: ConfigurarFlujo) -> dict:
         modelo = modelo_listo(sesion, datos.modelo_id)
         inicio, fin = modelo.particion_json["inicio_prueba"], modelo.particion_json["fin_prueba"]
         ultimo = datos.fecha_objetivo_demo + timedelta(days=datos.dias - 1)
-        requisito("Modelo y fechas", inicio <= datos.fecha_objetivo_demo.isoformat() <= ultimo.isoformat() <= fin
-                  and datos.fecha_objetivo_demo > modelo.fecha_corte_entrenamiento,
-                  f"Modelo {modelo.version_modelo}. Fechas disponibles: {inicio} a {fin}.", "/pronosticos")
+        disponible_texto = f"desde {inicio} (operación continua)" if operacion_continua() else f"{inicio} a {fin}"
+        requisito("Modelo y fechas", fecha_pronosticable(modelo, datos.fecha_objetivo_demo)
+                  and fecha_pronosticable(modelo, ultimo) and datos.fecha_objetivo_demo <= ultimo,
+                  f"Modelo {modelo.version_modelo}. Fechas disponibles: {disponible_texto}.", "/pronosticos")
     except (ErrorAPI, KeyError):
         requisito("Modelo y fechas", False, "Prepara un modelo con su período de prueba reservado.", "/inicializacion")
     recetas = recetas_activas(sesion, datos.producto_ids)
