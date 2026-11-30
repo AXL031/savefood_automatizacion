@@ -6,6 +6,7 @@ Leer [dependencias](../dependencias.md) y [reglas del registro](README.md). Este
 
 ## Resumen vigente
 
+- **30-11-2026 · Max Rojas con Claude Code, corrección ARQ-001 (frontera Tienda/Ventas/ML):** el cierre del día consolida solo tickets PRESENCIAL; los TIENDA ya no entran a `venta_diaria` (ADR-009 §5). Se retiró `RESERVAS_PENDIENTES`. Cambios locales, sin commit; requiere revisión de Sanchez (Ventas) y Bohorquez (ML). Ver bitácora del 30-11-2026.
 - **21-10-2026 · Max Rojas con Claude Code, T02 (backend real):** inicio de sesión con Google implementado (migración `0019_tienda_clientes`, `/api/v1/tienda/sesion*`). Requiere `GOOGLE_CLIENT_ID` en `.env` ([guía](../../api/configurar-google-tienda.md)); sin él la tienda sigue con login simulado. Catálogo, stock y pedidos siguen de ejemplo.
 - **21-10-2026 · Max Rojas con Claude Code, T02–T05 (interfaz):** tienda del cliente en `/tienda` desde el Figma «PaginaCliente»: inicio, menú, canasta y pago simulado, confirmación y mis pedidos. **Funciona con datos de ejemplo en el navegador**; backend T01–T04 pendiente. Ver bitácora del 21-10-2026.
 - **20-10-2026 · Max Rojas con Claude Code, T01–T05 (diseño):** documentada la tienda del cliente: [ADR-009](../../arquitectura/decisiones/ADR-009-tienda-cliente.md), [contrato](../../api/contrato-tienda.md), ampliación en la guía de alcance, regla de stock en AGENTS.md y tareas en responsabilidades. **Sin código, migración ni pantalla.** Siguiente paso: revisión de Vera/Edu/Axel y luego migración `0019_tienda`.
@@ -17,6 +18,22 @@ Leer [dependencias](../dependencias.md) y [reglas del registro](README.md). Este
 - **Siguiente paso:** revisar los cambios locales y completar CI remoto, reproducción en otra PC y prueba Telegram real autorizada. La instalación habitual ya está actualizada y activa. Cambios locales, sin commit ni publicación.
 
 ## Bitácora
+
+### 30-11-2026 America/Lima — Ventas de tienda fuera del historial del modelo (ARQ-001)
+
+- **Autor y responsable:** Max Rojas, con Claude Code. Frontera del bloque Tienda con Ventas (Edu Sanchez) y ML (Kevin Bohorquez); coordinación de Axel Cueva (A04).
+- **Estado:** LISTO_PARA_INTEGRAR (pendiente de revisión de Sanchez y Bohorquez).
+- **Qué cambió:** la auditoría de arquitectura (ARQ-001) encontró que `ventas/cierre.py` sumaba tickets `TIENDA` en `venta_diaria`, en contra de ADR-009 §5, `contrato-tienda.md` y AGENTS.md. Ahora `CANALES = ("PRESENCIAL",)`. Se retiró el 409 `RESERVAS_PENDIENTES`, porque una reserva de tienda ya no puede cambiar el cierre. Los tickets TIENDA siguen siendo operativos: stock, caja, excedentes, producción y merma no cambian.
+- **Archivos clave:** [cierre.py](../../../backend/app/modules/ventas/cierre.py), [test_cierre_dia.py](../../../backend/tests/integration/test_cierre_dia.py), [CierreDia.tsx](../../../frontend/src/features/ventas/CierreDia.tsx) (texto), nota en [contrato-caja-presencial.md](../../api/contrato-caja-presencial.md), [estado-desarrollo.md](../estado-desarrollo.md) y [flujos-implementados.md](../../automatizacion/flujos-implementados.md).
+- **Migración/configuración:** ninguna. Los cierres ya guardados que incluyeron unidades TIENDA no se reescriben solos: el cierre automático solo procesa el día anterior. Para corregir un día pasado hay que volver a cerrarlo a mano, lo que crea una revisión nueva y conserva la anterior.
+- **Pruebas:**
+  - Ejecutadas en un contenedor desechable con la imagen `savefood_automatizacion-api`, el código actual montado en solo lectura y SQLite en memoria (sin tocar la base viva).
+  - `pytest tests/unit tests/integration`: 335 pasan, 36 omitidas (requieren PostgreSQL) y 2 fallan.
+  - Las 2 que fallan (`test_planificacion_conciliada::test_propuesta_real_atomica_y_reentrega` y `test_preparacion_e03::test_catboost_real_y_evaluacion_sin_reimportar`) fallan igual en HEAD sin este cambio.
+  - Límite del entorno: la carpeta vacía y no versionada `backend/foodsave-ml` tapa a `foodsave-ml/` en `ml_runtime.preparar_ruta_ml`, así que hubo que montar la carpeta real encima.
+  - No se ejecutaron las pruebas con PostgreSQL ni `tsc`.
+- **Siguiente paso:** revisión de Sanchez y Bohorquez. Reconstruir la instalación viva (ARQ-002) solo con respaldo y autorización.
+- **Commit/PR:** cambios locales, sin commit.
 
 ### 21-10-2026 America/Lima — Logo de la tienda
 

@@ -1,18 +1,19 @@
-"""Cierre del día: consolida tickets confirmados en el historial diario que usa el modelo ML.
+"""Cierre del día: consolida tickets de caja confirmados en el historial diario que usa el modelo ML.
 
-Los tickets de caja (PRESENCIAL) y de la tienda en línea (TIENDA) no escriben
-`venta_diaria` en cada venta: una jornada abierta no es una observación diaria
-completa. El cierre suma por producto los tickets CONFIRMADOS de una fecha ya
-terminada y crea una revisión `CIERRE` auditable. Reglas:
+Los tickets de caja (PRESENCIAL) no escriben `venta_diaria` en cada venta: una
+jornada abierta no es una observación diaria completa. El cierre suma por
+producto los tickets CONFIRMADOS de una fecha ya terminada y crea una revisión
+`CIERRE` auditable. Reglas:
 
+- Solo el canal PRESENCIAL. Los tickets TIENDA son operativos (stock, caja,
+  indicadores) pero no entran a `venta_diaria` ni entrenan o evalúan modelos
+  (ADR-009 §5, contrato-tienda.md).
 - Una sola procedencia por producto/fecha: si el día ya existe en el historial
   importado o fue corregido a mano, el cierre no lo sobrescribe y lo informa
   como conflicto.
 - Repetir el mismo cierre no cambia nada (idempotente por fecha + contenido).
 - Si un ticket se anula después del cierre, un nuevo cierre crea otra revisión;
   las anteriores se conservan para las evaluaciones que ya las usaron.
-- Reservas de tienda todavía activas impiden cerrar: una venta en curso podría
-  quedar fuera del día.
 - Cada producto creado o actualizado reserva EVALUAR_PRONOSTICO para las corridas
   de esa fecha; esa evaluación alimenta el control por desviación.
 """
@@ -26,14 +27,14 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errores import ErrorAPI
-from app.modules.comercio.modelos import ReservaTienda
 from app.modules.negocios.servicio import zona_horaria_negocio
 
 from .modelos import ImportacionVenta, RevisionVenta, VentaDiaria
 from .modelos_caja import LineaTicketVenta, TicketVenta
 
 ORIGEN_CIERRE = "CIERRE_OPERATIVO"
-CANALES = ("PRESENCIAL", "TIENDA")
+# Canales que alimentan el historial del modelo. TIENDA queda fuera por ADR-009 §5.
+CANALES = ("PRESENCIAL",)
 
 
 def ahora() -> datetime:
@@ -78,12 +79,6 @@ def _totales_tickets(sesion: Session, fecha: date) -> dict[int, int]:
     return {int(producto_id): int(unidades) for producto_id, unidades in filas}
 
 
-def _reservas_activas(sesion: Session, fecha: date, instante: datetime) -> int:
-    return sesion.scalar(select(func.count()).select_from(ReservaTienda).where(
-        ReservaTienda.fecha_local == fecha, ReservaTienda.estado == "ACTIVA",
-        ReservaTienda.vence_en > instante)) or 0
-
-
 def _origen_actual(sesion: Session, venta: VentaDiaria) -> str:
     return sesion.scalar(select(RevisionVenta.origen_cambio).where(
         RevisionVenta.venta_id == venta.id, RevisionVenta.numero_revision == venta.revision_actual))
@@ -99,10 +94,6 @@ def cerrar_dia(sesion: Session, fecha: date, *, usuario_id: int | None = None,
     if fecha == hoy and not jornada_terminada:
         raise ErrorAPI(409, "JORNADA_ABIERTA",
                        "La jornada de hoy sigue abierta. Confirma que terminó para cerrarla antes de medianoche.")
-    if _reservas_activas(sesion, fecha, instante):
-        raise ErrorAPI(409, "RESERVAS_PENDIENTES",
-                       "Hay compras de la tienda en curso para ese día. Espera a que se paguen o venzan.")
-
     totales = _totales_tickets(sesion, fecha)
     existentes = {v.producto_id: v for v in sesion.scalars(
         select(VentaDiaria).where(VentaDiaria.fecha_local == fecha).with_for_update())}
@@ -131,7 +122,7 @@ def cerrar_dia(sesion: Session, fecha: date, *, usuario_id: int | None = None,
     sesion.add(registro)
     sesion.flush()
     resultado.cierre_id = registro.id
-    motivo = f"Cierre del día {fecha.isoformat()} (caja y tienda)"
+    motivo = f"Cierre del día {fecha.isoformat()} (caja presencial)"
     cambiados: list[int] = []
 
     for producto_id, unidades in sorted(observados.items()):
@@ -173,15 +164,10 @@ def cerrar_dia(sesion: Session, fecha: date, *, usuario_id: int | None = None,
 
 
 def cerrar_dia_anterior(sesion: Session, instante: datetime | None = None) -> ResultadoCierre | None:
-    """Cierre automático del día anterior; sin ventas o con compras en curso no hace nada."""
+    """Cierre automático del día anterior; sin ventas de caja no cambia el historial."""
     instante = instante or ahora()
     ayer = fecha_local_negocio(sesion, instante) - timedelta(days=1)
-    try:
-        return cerrar_dia(sesion, ayer, instante=instante)
-    except ErrorAPI as error:
-        if error.codigo == "RESERVAS_PENDIENTES":
-            return None
-        raise
+    return cerrar_dia(sesion, ayer, instante=instante)
 
 
 def listar_cierres(sesion: Session, limite: int = 30) -> list[dict]:

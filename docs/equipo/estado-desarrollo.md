@@ -50,7 +50,7 @@ Rama creada desde `main` (`da1398c`, PR #21). Informe de la entrega: [entregable
 | F05 Promoción sugerida por ajuste de stock | Implementado | `promociones/`, `operaciones/monitoreo.py` |
 | F06 Aprobación y envío por Telegram | Implementado (outbox, PENDIENTE_VERIFICACION sin reenvío ciego) | `compras/envios.py` |
 | Caja presencial y tienda por HTTP | Implementado; Payme solo preproducción (pagos simulados) | `ventas/caja.py`, `ventas/tienda.py`, `comercio/`, `tienda/` |
-| **Cierre del día (V3)** | Implementado: tickets CONFIRMADOS de caja y tienda → revisión `CIERRE` en `venta_diaria`; automático (Beat, cada 10 min, día anterior) o manual (Ventas → Caja e historial → Cierre del día) | `ventas/cierre.py`, `POST/GET /ventas/cierres` |
+| **Cierre del día (V3)** | Implementado: tickets CONFIRMADOS de caja (PRESENCIAL) → revisión `CIERRE` en `venta_diaria`; los tickets TIENDA quedan fuera del historial/ML (ADR-009 §5, corrección 30-11-2026); automático (Beat, cada 10 min, día anterior) o manual (Ventas → Caja e historial → Cierre del día) | `ventas/cierre.py`, `POST/GET /ventas/cierres` |
 | **Control por desviación (V3)** | Implementado: WAPE de la corrida > `DESVIACION_WAPE_UMBRAL` (35 %) con ≥ `DESVIACION_MIN_PARES` (5) productos → aviso «Desviación del pronóstico» con enlace a Entrenar nueva versión; una evaluación posterior dentro del umbral lo resuelve sola | `pronosticos/control_desviacion.py` |
 | **Aviso de fallo definitivo (V3)** | Implementado: ejecución `FALLIDA` → aviso en la bandeja en la misma transacción; los reintentos no avisan | `automatizaciones/avisos.py`, `workers/motor.py` |
 

@@ -1,4 +1,7 @@
-"""Cierre del día: tickets de caja y tienda alimentan el historial que usa el modelo ML."""
+"""Cierre del día: solo los tickets de caja alimentan el historial que usa el modelo ML.
+
+Los tickets TIENDA son operativos, pero no entran a `venta_diaria` (ADR-009 §5).
+"""
 from datetime import date, timedelta
 
 import pytest
@@ -43,17 +46,11 @@ def fila(sesiones, producto_id):
                                                   VentaDiaria.fecha_local == DIA))
 
 
-def test_tienda_y_caja_se_consolidan_y_el_modelo_las_lee(escenario):
+def test_solo_caja_se_consolida_y_el_modelo_la_lee(escenario):
     (c, sesiones, admin, op, ids), cab, _, _ = escenario
     r, body = reservar(escenario, 5)
     assert r.status_code == 201, r.text
     reserva = r.json()["datos"]
-
-    # Una compra de la tienda en curso impide cerrar: quedaría fuera del día.
-    pendiente = c.post(RUTA, headers=admin, json={"fecha": DIA.isoformat(), "jornada_terminada": True})
-    assert pendiente.status_code == 409 and pendiente.json()["error"]["codigo"] == "RESERVAS_PENDIENTES"
-
-    assert c.post("/api/v1/integracion-tienda/ventas", headers=cab, json=venta(escenario, reserva, body)).status_code == 201
     ticket = venta_presencial(c, op, ids[0], 2, "venta-cierre-001")
     assert fila(sesiones, ids[0]) is None  # Vender no escribe el historial: la jornada sigue abierta.
 
@@ -61,16 +58,22 @@ def test_tienda_y_caja_se_consolidan_y_el_modelo_las_lee(escenario):
     assert abierta.status_code == 409 and abierta.json()["error"]["codigo"] == "JORNADA_ABIERTA"
     assert c.post(RUTA, headers=op, json={"fecha": DIA.isoformat(), "jornada_terminada": True}).status_code == 403
 
+    # Una compra de la tienda en curso ya no bloquea: el canal TIENDA no entra al historial.
     r = c.post(RUTA, headers=admin, json={"fecha": DIA.isoformat(), "jornada_terminada": True})
     assert r.status_code == 200, r.text
     datos = r.json()["datos"]
-    assert datos["unidades"] == 7 and datos["creadas"] == 1 and not datos["repetido"] and not datos["conflictos"]
+    assert datos["unidades"] == 2 and datos["creadas"] == 1 and not datos["repetido"] and not datos["conflictos"]
+
+    # La venta TIENDA confirmada es un ticket operativo, pero no cambia el cierre ni venta_diaria.
+    assert c.post("/api/v1/integracion-tienda/ventas", headers=cab, json=venta(escenario, reserva, body)).status_code == 201
+    repetido = c.post(RUTA, headers=admin, json={"fecha": DIA.isoformat(), "jornada_terminada": True}).json()["datos"]
+    assert repetido["repetido"] and repetido["cierre_id"] == datos["cierre_id"] and repetido["unidades"] == 2
     venta_dia = fila(sesiones, ids[0])
-    assert venta_dia.unidades_vendidas == 7 and venta_dia.revision_actual == 1
+    assert venta_dia.unidades_vendidas == 2 and venta_dia.revision_actual == 1
 
     with sesiones() as s:
         historial = leer_historial(s, [ids[0]], DIA, DIA + timedelta(days=1))
-    assert [(h.fecha_local, h.unidades_vendidas) for h in historial] == [(DIA, 7)]
+    assert [(h.fecha_local, h.unidades_vendidas) for h in historial] == [(DIA, 2)]
 
     repetido = c.post(RUTA, headers=admin, json={"fecha": DIA.isoformat(), "jornada_terminada": True}).json()["datos"]
     assert repetido["repetido"] and repetido["cierre_id"] == datos["cierre_id"]
@@ -82,15 +85,16 @@ def test_tienda_y_caja_se_consolidan_y_el_modelo_las_lee(escenario):
         "clave_idempotencia": "anular-cierre-001", "motivo": "Venta duplicada en caja", "mercancia_no_entregada": True})
     assert anulada.status_code == 200, anulada.text
     segundo = c.post(RUTA, headers=admin, json={"fecha": DIA.isoformat(), "jornada_terminada": True}).json()["datos"]
-    assert segundo["actualizadas"] == 1 and segundo["unidades"] == 5
+    # Sin tickets de caja confirmados el producto pasa a 0; la venta TIENDA sigue sin contarse.
+    assert segundo["actualizadas"] == 1 and segundo["unidades"] == 0
     venta_dia = fila(sesiones, ids[0])
-    assert venta_dia.unidades_vendidas == 5 and venta_dia.revision_actual == 2
+    assert venta_dia.unidades_vendidas == 0 and venta_dia.revision_actual == 2
     with sesiones() as s:
         revisiones = s.scalars(select(RevisionVenta.unidades_vendidas).order_by(RevisionVenta.numero_revision)).all()
-    assert revisiones == [7, 5]
+    assert revisiones == [2, 0]
 
     lista = c.get(RUTA, headers=op).json()
-    assert lista["metadatos"]["hoy"] == DIA.isoformat() and [x["unidades"] for x in lista["datos"]] == [5, 7]
+    assert lista["metadatos"]["hoy"] == DIA.isoformat() and [x["unidades"] for x in lista["datos"]] == [0, 2]
 
 
 def test_no_sobrescribe_historial_importado_ni_cierra_el_futuro(escenario):
