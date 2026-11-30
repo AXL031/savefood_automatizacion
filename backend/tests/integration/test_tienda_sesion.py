@@ -106,3 +106,17 @@ def test_cors_tienda_limitado_a_sus_rutas(cliente, ruta):
     admin = cliente.options(ruta, headers={"Origin": "http://localhost:3000", "Access-Control-Request-Method": "GET",
                                            "Access-Control-Request-Headers": "authorization"})
     assert admin.status_code == 200 and admin.headers["access-control-allow-origin"] == "http://localhost:3000"
+
+
+def test_limite_de_inicios_de_sesion_google(cliente, monkeypatch):
+    """SEC-001: la ruta pública de sesión está limitada por IP."""
+    from app.core import limites
+    limites.reiniciar()
+    monkeypatch.setenv("TIENDA_LIMITE_SESION_POR_MINUTO", "2")
+    con_claims(cliente, claims())
+    try:
+        estados = [cliente.post(f"{RUTA}/google", json={"id_token": TOKEN_FALSO}).status_code for _ in range(3)]
+        assert estados == [200, 200, 429]
+    finally:
+        cliente.app.dependency_overrides.pop(obtener_verificador, None)
+        limites.reiniciar()

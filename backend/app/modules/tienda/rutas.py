@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.base_datos import obtener_sesion
+from app.core.limites import limite_sesion_google
 from app.modules.tienda.autenticacion import (
     VerificadorGoogle, cliente_actual, emitir_token_cliente, iniciar_sesion_google, obtener_verificador,
 )
@@ -23,7 +24,7 @@ def _cliente(cliente: ClienteTienda) -> dict:
     return {"id": cliente.id, "correo": cliente.correo, "nombre": cliente.nombre}
 
 
-@router.post("/sesion/google")
+@router.post("/sesion/google", dependencies=[Depends(limite_sesion_google)])  # SEC-001
 def sesion_google(entrada: EntradaGoogle, verificar: VerificadorGoogle = Depends(obtener_verificador),
                   sesion: Session = Depends(obtener_sesion)):
     claims = verificar(entrada.id_token)

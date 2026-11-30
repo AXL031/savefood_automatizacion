@@ -57,7 +57,11 @@ async def _ciclo_vida(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="FoodSave API", version="0.1.0", lifespan=_ciclo_vida)
+# SEC-003: OpenAPI y /docs solo si API_DOCS_HABILITADA != "0" (activos en local; 0 en producción).
+_DOCS = os.getenv("API_DOCS_HABILITADA", "1") != "0"
+app = FastAPI(title="FoodSave API", version="0.1.0", lifespan=_ciclo_vida,
+              docs_url="/docs" if _DOCS else None, redoc_url="/redoc" if _DOCS else None,
+              openapi_url="/openapi.json" if _DOCS else None)
 
 configurar_errores(app)
 

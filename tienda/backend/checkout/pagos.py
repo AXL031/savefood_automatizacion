@@ -212,3 +212,37 @@ def vista_pago(sesion, pago):
             "moneda": "PEN", "cotizacion": pago.snapshot["cotizacion"], "creado_en": pago.creado_en.isoformat(),
             "transaction_id": ultimo.transaction_id if ultimo else None, "continuacion": ultimo.detalles if ultimo else {},
             "comercial":vista_comercial(sesion,pago)}
+
+
+# --- SEC-006: retención de datos personales del comprador ---------------------------------
+TERMINALES_SIN_VENTA = {"DENEGADO", "INVALIDO", "EXPIRADO", "CANCELADO", "EXTORNADO"}
+RETIRADO = "(retirado)"
+
+
+def retirar_datos_personales(sesion: Session, dias: int, ahora: datetime | None = None, limite: int = 200) -> int:
+    """Anonimiza nombre, correo, celular y dirección de pagos terminales más antiguos que `dias`.
+
+    Conserva importe, estado, operación y cotización (evidencia contable). No toca pagos en curso
+    ni aprobados cuya venta aún no se registró en FoodSave (pueden necesitar revisión). No confirma.
+    """
+    from datetime import timedelta
+    from .modelos import PedidoComercial
+
+    corte = (ahora or datetime.now(timezone.utc)) - timedelta(days=max(1, dias))
+    candidatos = sesion.scalars(select(PagoTiendaPrueba).where(PagoTiendaPrueba.creado_en < corte)
+                                .order_by(PagoTiendaPrueba.creado_en).limit(limite)).all()
+    hechos = 0
+    for pago in candidatos:
+        if pago.snapshot.get("datos_personales_retirados_en"):
+            continue
+        comercial = sesion.get(PedidoComercial, pago.id)
+        venta_cerrada = pago.estado in APROBADOS and (comercial is None or comercial.estado == "REGISTRADA")
+        if not (venta_cerrada or pago.estado in TERMINALES_SIN_VENTA):
+            continue
+        comprador = {k: RETIRADO for k in pago.snapshot.get("comprador", {})}
+        entrega = {k: RETIRADO for k in pago.snapshot.get("entrega", {})}
+        pago.snapshot = {**pago.snapshot, "comprador": comprador, "entrega": entrega,
+                         "datos_personales_retirados_en": datetime.now(timezone.utc).isoformat()}
+        hechos += 1
+    sesion.flush()
+    return hechos

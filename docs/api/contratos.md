@@ -414,3 +414,10 @@ GET /ventas?limite=25&desplazamiento=50&producto_id=1&desde=2022-08-01&hasta=202
 ## Ampliación vigente · 28-10-2026 · Tienda por API
 
 [Integración de tienda independiente](contrato-integracion-tienda.md): catálogo/publicaciones, cotización/reservas y registro idempotente de tickets TIENDA. Amplía el corte histórico de caja y Payme, sin implementar cierre/ML.
+
+
+## Diagnóstico, documentación y límites públicos (30-11-2026, auditoría Parte 3)
+
+- **OPS-003:** todas las respuestas de la API llevan `X-Request-ID`; si el cliente envía uno válido (8-64 caracteres `[A-Za-z0-9_-]`), se conserva. Los `500 ERROR_INTERNO` incluyen `error.id_peticion`, y el log registra el tipo y la traza (archivo:línea:función) **sin el mensaje** de la excepción, que puede contener parámetros con datos personales.
+- **SEC-003:** `API_DOCS_HABILITADA=0` deshabilita `/docs`, `/redoc` y `/openapi.json` (recomendado en producción).
+- **SEC-001:** `POST /tienda/sesion/google` admite `TIENDA_LIMITE_SESION_POR_MINUTO` (30) por IP; si se supera, `429 DEMASIADAS_SOLICITUDES`.

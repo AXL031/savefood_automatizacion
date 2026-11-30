@@ -88,3 +88,11 @@ muestra solo datos de entrega y método de pago; comprador con nombres/apellidos
 correo válido de cualquier proveedor como datos de facturación Payme. T02 Google
 queda opcional en la navegación y separado del permiso de iniciar esta prueba.
 Las rutas de checkout no aceptan ni exigen un token Google/administrativo.
+
+
+## Límites, tamaño de pedido, retención y diagnóstico (30-11-2026, auditoría Parte 3)
+
+- **SEC-001:** `POST /cotizar` (120 por minuto) y `POST /` (20 cada 10 minutos) están limitados por IP: `429 DEMASIADAS_SOLICITUDES`. Un pedido admite hasta `TIENDA_MAX_UNIDADES_POR_PEDIDO` unidades en total (40 por defecto); si se supera, `422 PEDIDO_DEMASIADO_GRANDE`. Detrás de Docker Desktop todas las peticiones locales comparten la IP del gateway, así que en local el límite es casi global. En producción, la IP real debe llegar por un proxy de confianza.
+- **SEC-006:** el conciliador anonimiza comprador y entrega (`(retirado)`) de los pagos terminales con más de `TIENDA_RETENCION_DIAS` días (90 por defecto). Se conservan importe, estado, operación y cotización. No se tocan los pagos en curso ni las ventas aprobadas sin registrar.
+- **SEC-003:** `TIENDA_DOCS_HABILITADA=0` oculta `/docs` y `/openapi.json`.
+- **OPS-003:** cada respuesta lleva `X-Request-ID`; los 500 devuelven `error.id_peticion` y registran la traza (archivo, línea y función) sin el mensaje de la excepción.

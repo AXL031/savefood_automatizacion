@@ -92,7 +92,15 @@ def listar_ingredientes(sesion: Session, solo_activos: bool = False) -> list[tup
     consulta = select(Ingrediente).order_by(Ingrediente.nombre)
     if solo_activos:
         consulta = consulta.where(Ingrediente.activo.is_(True))
-    return [(_leido(fila), uso_ingrediente(sesion, fila.id)) for fila in sesion.scalars(consulta)]
+    # QA-003: tres consultas en total en lugar de tres por ingrediente.
+    from app.modules.inventario.servicio import contar_lotes_por_ingrediente
+    from app.modules.recetas.servicio import contar_lineas_por_ingrediente
+
+    lineas, lotes = contar_lineas_por_ingrediente(sesion), contar_lotes_por_ingrediente(sesion)
+    return [(_leido(fila), UsoIngrediente(lineas_receta=lineas.get(fila.id, (0, 0))[0],
+                                          lineas_receta_activa=lineas.get(fila.id, (0, 0))[1],
+                                          lotes=lotes.get(fila.id, 0)))
+            for fila in sesion.scalars(consulta)]
 
 
 def obtener_ingredientes(sesion: Session, ids: Iterable[int]) -> dict[int, IngredienteLeido]:

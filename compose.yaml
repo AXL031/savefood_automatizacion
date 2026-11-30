@@ -37,6 +37,8 @@ services:
       context: .
       dockerfile: backend/Dockerfile
     environment:
+      API_DOCS_HABILITADA: ${API_DOCS_HABILITADA:-1}
+      TIENDA_LIMITE_SESION_POR_MINUTO: ${TIENDA_LIMITE_SESION_POR_MINUTO:-30}
       TIENDA_INTEGRACION_HABILITADA: ${TIENDA_INTEGRACION_HABILITADA:-0}
       TIENDA_INTEGRACION_ID: ${TIENDA_INTEGRACION_ID:-tienda-local}
       TIENDA_INTEGRACION_TOKEN: ${TIENDA_INTEGRACION_TOKEN:-}
@@ -73,6 +75,13 @@ services:
       - model_artifacts:/code/model_artifacts:ro
       - telegram_secrets:/code/telegram_secrets
       - ./datos_carga:/code/datos_carga:ro
+    healthcheck:  # OPS-002
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/salud', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped  # OPS-001
     ports:
       - "127.0.0.1:${FOODSAVE_PUERTO_API:-8000}:8000"
     depends_on:
@@ -115,6 +124,13 @@ services:
       SMTP_CLAVE: ${SMTP_CLAVE:-}
       SMTP_REMITENTE: ${SMTP_REMITENTE:-}
       SMTP_TLS: ${SMTP_TLS:-1}
+    healthcheck:  # OPS-002: el worker responde al ping de Celery.
+      test: ["CMD-SHELL", "celery -A app.workers.celery_app:celery_app inspect ping -d celery@$$HOSTNAME --timeout 5 | grep -q pong"]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped  # OPS-001
     volumes:
       - model_artifacts:/code/model_artifacts
       - telegram_secrets:/code/telegram_secrets:ro
@@ -131,7 +147,11 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
-    command: celery -A app.workers.celery_app:celery_app beat --loglevel=info --schedule=/tmp/foodsave-celerybeat
+    # OPS-007: calendario en volumen; tras reiniciar no espera otro intervalo completo.
+    command: celery -A app.workers.celery_app:celery_app beat --loglevel=info --schedule=/code/beat/celerybeat-schedule
+    volumes:
+      - beat_schedule:/code/beat
+    restart: unless-stopped  # OPS-001
     environment:
       REDIS_URL: redis://redis:6379/0
     depends_on:
@@ -163,6 +183,13 @@ services:
       args:
         NEXT_PUBLIC_API_URL: http://localhost:${FOODSAVE_PUERTO_API:-8000}
         NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    healthcheck:  # OPS-002
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped  # OPS-001
     ports:
       - "127.0.0.1:${FOODSAVE_PUERTO_WEB:-3000}:3000"
     depends_on:
@@ -172,3 +199,4 @@ volumes:
   postgres_data:
   model_artifacts:
   telegram_secrets:
+  beat_schedule:

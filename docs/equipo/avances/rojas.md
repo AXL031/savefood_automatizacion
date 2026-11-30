@@ -20,6 +20,34 @@ Leer [dependencias](../dependencias.md) y [reglas del registro](README.md). Este
 
 ## Bitácora
 
+### 30-11-2026 America/Lima — Auditoría Parte 3: seguridad, operación, calidad y pruebas
+
+- **Autor y responsable:** Max Rojas, con Claude Code, a pedido del usuario. Toca la infraestructura (Cueva), Ingredientes y Recetas (Rojas), Inventario (Vera) y el frontend común (Sanchez) con cambios localizados.
+- **Estado:** INTEGRADO en la instalación habitual. Ambos proyectos se reconstruyeron; los servicios con *healthcheck* están `healthy`. Sin migraciones nuevas.
+- **Qué cambió, por hallazgo:**
+  - **SEC-001:** límites por IP en la tienda ([limites.py](../../../tienda/backend/checkout/limites.py)): `POST /pagos/cotizar` 120 por minuto, `POST /pagos` 20 cada 10 minutos y hasta 40 unidades por pedido (`422 PEDIDO_DEMASIADO_GRANDE`). En FoodSave, `POST /tienda/sesion/google` admite 30 por minuto ([app/core/limites.py](../../../backend/app/core/limites.py)). Todo responde `429 DEMASIADAS_SOLICITUDES` y se configura por entorno. Limitación: en local, detrás de Docker Desktop, la IP es compartida.
+  - **SEC-003:** `API_DOCS_HABILITADA` y `TIENDA_DOCS_HABILITADA` (1 en local, 0 recomendado en producción).
+  - **SEC-006:** el conciliador retira los datos personales de los pagos terminales con más de `TIENDA_RETENCION_DIAS` (90 días) (`pagos.retirar_datos_personales`).
+  - **OPS-001 / OPS-002 / OPS-007:** `restart: unless-stopped` en api, worker, beat y frontend; *healthchecks* en api, worker (`celery inspect ping`), frontend y en la API y el frontend de la tienda; el calendario de beat queda en el volumen `beat_schedule`.
+  - **OPS-003:** `X-Request-ID` en las dos API; los 500 devuelven `id_peticion` y registran la traza sin el mensaje de la excepción.
+  - **OPS-004:** [scripts/respaldar.py](../../../scripts/respaldar.py) con `pg_dump` y la SQLite de la tienda, ambos verificados. `--probar-restauracion` se ejecutó: 60 tablas restauradas con los mismos conteos.
+  - **QA-001 / QA-002:** ruff con reglas de errores reales (E9, F63, F7, F82) y `pytest-cov` (informe sin umbral) en CI.
+  - **QA-003:** listado de ingredientes con 3 consultas en lugar de 3 por fila (`contar_lineas_por_ingrediente`, `contar_lotes_por_ingrediente`).
+  - **QA-004:** pruebas `node --test` del frontend del Administrador para conversión de unidades, fechas y etiquetas (`npm test`, sin dependencias nuevas), y el E2E de integración [scripts/e2e-tienda.py](../../../scripts/e2e-tienda.py) con su job de CI `e2e-integracion-tienda`.
+- **Sin cerrar:**
+  - **SEC-002:** requiere credenciales de Payme preproducción.
+  - **OPS-005:** TLS y dominio, solo en un despliegue real.
+  - **QA-005:** CI remoto, que requiere `push`.
+  - **SEC-004:** tokens en Web Storage; cambiar a cookies `HttpOnly` es una decisión de arquitectura.
+  - **OPS-006:** etiquetas de imagen, de prioridad baja.
+- **Pruebas:**
+  - SQLite (desde `backend/`): 424 pasan y 36 omitidas por PostgreSQL. Cobertura medida por primera vez: **89 % de sentencias de `app`**.
+  - PostgreSQL y Redis temporales: 397 pasan, sin omitidas.
+  - Tienda: backend 45 y frontend 13. Frontend del Administrador: `node --test` 5/5. `next build` OK en los dos frontends. ruff: sin errores.
+  - `scripts/e2e-tienda.py`: 17/17 comprobaciones OK, con el entorno eliminado al terminar.
+  - En vivo: `X-Request-ID` presente, contenedores `healthy`, `restart=unless-stopped` y `celerybeat-schedule` en el volumen.
+- **Commit/PR:** cambios locales, sin commit.
+
 ### 30-11-2026 America/Lima — Auditoría funcional: FUN-003 a FUN-008
 
 - **Autor y responsable:** Max Rojas, con Claude Code, a pedido del usuario. Toca Productos e Inicialización (Sanchez), Producción e Inventario (Cueva/Vera), Acceso (Cueva), ML (Bohorquez) y Tienda (Rojas), con cambios localizados.

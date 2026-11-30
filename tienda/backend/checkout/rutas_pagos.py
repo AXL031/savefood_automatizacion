@@ -10,7 +10,7 @@ from .esquemas_pagos import CotizarPago, CrearPago, VerificarPago
 from .modelos import PagoCliente, PagoTiendaPrueba
 from .payme_cliente import configuracion, obtener_cliente_payme, verificar_firma, METODOS, SDK_JS, SDK_CSS
 from .pagos import aplicar_resultado, cotizar, crear_pago, obtener_pago, payload_flex, vista_pago
-from . import integracion
+from . import integracion, limites
 
 router = APIRouter(prefix="/pagos", tags=["payme-pruebas"])
 
@@ -25,7 +25,7 @@ def estado_configuracion():
     return {"datos": {"ambiente": "pruebas", "configurado": bool(config.listo), "metodos": list(METODOS)}}
 
 
-@router.post("/cotizar")
+@router.post("/cotizar", dependencies=[Depends(limites.limite_cotizar)])
 def cotizacion(datos: CotizarPago, sesion: Session = Depends(obtener_sesion)):
     if integracion.modo()=='api':return {'datos':integracion.cotizar_comercio(sesion,datos)}
     c=cotizar(datos)
@@ -35,10 +35,13 @@ def cotizacion(datos: CotizarPago, sesion: Session = Depends(obtener_sesion)):
     return {'datos':{**c,'origen':origen}}
 
 
-@router.post("")
+@router.post("", dependencies=[Depends(limites.limite_pagos)])
 def checkout(datos: CrearPago, sesion: Session = Depends(obtener_sesion), cliente=Depends(obtener_cliente_payme),
              x_sesion_cliente: str = Header(default="")):
     cliente.config.exigir()
+    if sum(l.cantidad for l in datos.lineas) > limites.maximo_unidades_por_pedido():  # SEC-001
+        raise ErrorAPI(422, 'PEDIDO_DEMASIADO_GRANDE',
+                       f'Un pedido en línea admite hasta {limites.maximo_unidades_por_pedido()} unidades en total.')
     # FUN-006: con sesión de Google válida (verificada por HTTP con FoodSave, fuera de transacción)
     # el pago queda vinculado al cliente; sin ella sigue siendo de comprador invitado.
     comprador = integracion.cliente_de_sesion(x_sesion_cliente) if x_sesion_cliente else None

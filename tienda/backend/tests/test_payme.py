@@ -304,3 +304,42 @@ def test_cliente_de_sesion_ignora_tokens_simulados_y_sin_configuracion(monkeypat
     assert integracion.cliente_de_sesion("ejemplo-3") is None
     monkeypatch.setenv("FOODSAVE_API_INTERNA_URL", "")
     assert integracion.cliente_de_sesion("token-real-de-prueba") is None
+
+
+def test_limites_de_tasa_y_tamano_del_pedido(api, monkeypatch):
+    """SEC-001: cotizar y pagar están limitados por IP; un pedido no puede reservar sin tope."""
+    c, _ = api
+    monkeypatch.setenv("TIENDA_LIMITE_COTIZAR_POR_MINUTO", "3")
+    cot = {"lineas": [{"producto_id": 1, "cantidad": 1}]}
+    assert [c.post("/api/v1/pagos/cotizar", json=cot).status_code for _ in range(4)] == [200, 200, 200, 429]
+    assert c.post("/api/v1/pagos/cotizar", json=cot).json()["error"]["codigo"] == "DEMASIADAS_SOLICITUDES"
+
+    monkeypatch.setenv("TIENDA_MAX_UNIDADES_POR_PEDIDO", "3")
+    grande = entrada(); grande["lineas"] = [{"producto_id": 1, "cantidad": 2}, {"producto_id": 3, "cantidad": 2}]
+    r = c.post("/api/v1/pagos", json=grande)
+    assert r.status_code == 422 and r.json()["error"]["codigo"] == "PEDIDO_DEMASIADO_GRANDE"
+
+    monkeypatch.setenv("TIENDA_LIMITE_PAGOS_POR_10_MIN", "2")
+    estados = [c.post("/api/v1/pagos", json=entrada()).status_code for _ in range(3)]
+    assert estados[-1] == 429  # el primero ya consumió cupo con el pedido grande rechazado
+
+
+def test_retencion_retira_datos_personales_de_pagos_terminales(api, db):
+    """SEC-006: tras el plazo se anonimizan comprador y entrega; importe y estado se conservan."""
+    from datetime import datetime, timedelta, timezone
+    from checkout.pagos import retirar_datos_personales
+    c, _ = api
+    viejo = c.post("/api/v1/pagos", json=entrada()).json()["datos"]["pago"]
+    en_curso = c.post("/api/v1/pagos", json=entrada()).json()["datos"]["pago"]
+    p_viejo = db.get(PagoTiendaPrueba, viejo["id"]); p_viejo.estado = "DENEGADO"
+    p_viejo.creado_en = datetime.now(timezone.utc) - timedelta(days=120)
+    p_curso = db.get(PagoTiendaPrueba, en_curso["id"]); p_curso.creado_en = datetime.now(timezone.utc) - timedelta(days=120)
+    db.commit()
+    assert retirar_datos_personales(db, 90) == 1
+    db.commit()
+    db.refresh(p_viejo); db.refresh(p_curso)
+    assert set(p_viejo.snapshot["comprador"].values()) == {"(retirado)"}
+    assert set(p_viejo.snapshot["entrega"].values()) == {"(retirado)"}
+    assert p_viejo.monto_centimos > 0 and p_viejo.estado == "DENEGADO"
+    assert p_curso.snapshot["comprador"]["correo"] == "prueba@example.com"  # en curso: no se toca
+    assert retirar_datos_personales(db, 90) == 0  # idempotente
