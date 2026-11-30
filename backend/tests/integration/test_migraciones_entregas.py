@@ -135,7 +135,7 @@ def test_cadena_postgresql_vacia_y_metadatos(monkeypatch):
     try:
         command.upgrade(cfg, "head")
         with motor.connect() as c:
-            assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0024_comercio_tienda"
+            assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0025_desperdicio_merma"
             assert comparar_modelos_actuales(MigrationContext.configure(c), Base.metadata) == []
         command.downgrade(cfg, "0019_tienda_clientes")
         command.upgrade(cfg, "head")
@@ -192,7 +192,7 @@ def test_migraciones_delta_reversible_y_unica_cabeza():
     backend = Path(__file__).resolve().parents[2]
     config = Config()
     config.set_main_option("script_location", str(backend / "migrations"))
-    assert ScriptDirectory.from_config(config).get_heads() == ["0024_comercio_tienda"]
+    assert ScriptDirectory.from_config(config).get_heads() == ["0025_desperdicio_merma"]
     motor = create_engine("sqlite://")
 
     @event.listens_for(motor, "connect")
