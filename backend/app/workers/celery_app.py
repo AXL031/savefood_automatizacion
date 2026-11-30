@@ -34,6 +34,11 @@ celery_app.conf.update(
             "schedule": 600.0,
             "options": {"expires": 600},
         },
+        "registrar-merma-vencida": {
+            "task": "foodsave.registrar_merma_vencida",
+            "schedule": 600.0,
+            "options": {"expires": 600},
+        },
         "despachar-programaciones-demo": {
             "task": "foodsave.despachar_pendientes",
             "schedule": 30.0,
@@ -90,3 +95,14 @@ def cerrar_jornada_anterior():
     with SessionLocal.begin() as sesion:
         resultado = cerrar_dia_anterior(sesion)
         return resultado.como_dict() if resultado else None
+
+
+@celery_app.task(name="foodsave.registrar_merma_vencida", ignore_result=True)
+def registrar_merma_vencida():
+    """Da de baja como merma el saldo de los lotes vencidos en la fecha operativa."""
+    if os.getenv("MERMA_AUTOMATICA", "1") != "1":
+        return None
+    from app.core.base_datos import SessionLocal
+    from app.modules.desperdicio.servicio import registrar_merma_vencida as registrar
+    with SessionLocal.begin() as sesion:
+        return registrar(sesion).como_dict()
