@@ -3,6 +3,7 @@
 import hashlib
 import json
 import math
+import os
 from datetime import date, datetime, timedelta, timezone
 from dataclasses import dataclass
 from pathlib import Path
@@ -54,6 +55,19 @@ def _cargar_cbm(modelo: ArtefactoModelo):
     return cbm, meta
 
 
+def operacion_continua() -> bool:
+    """Con PRONOSTICO_OPERACION_CONTINUA=1 también se pronostican fechas posteriores a la prueba reservada."""
+    return os.getenv("PRONOSTICO_OPERACION_CONTINUA", "0") == "1"
+
+
+def fecha_pronosticable(modelo: ArtefactoModelo, fecha_objetivo: date) -> bool:
+    particion = modelo.particion_json
+    inicio, fin = date.fromisoformat(particion["inicio_prueba"]), date.fromisoformat(particion["fin_prueba"])
+    if fecha_objetivo <= modelo.fecha_corte_entrenamiento or fecha_objetivo < inicio:
+        return False
+    return fecha_objetivo <= fin or operacion_continua()
+
+
 def generar_corrida(
     sesion: Session, *, ejecucion_id: int, clave_ejecucion: str, fecha_objetivo: date,
     producto_ids: list[int], tipo: str = "DEMO_PROGRAMADA", modelo_id: int | None = None,
@@ -66,8 +80,7 @@ def generar_corrida(
     modelo = modelo_listo(sesion, modelo_id)
     if fecha_objetivo <= modelo.fecha_corte_entrenamiento:
         raise ErrorAPI(422, "FECHA_FUERA_DE_PRUEBA", "La fecha objetivo debe ser posterior al corte del modelo.")
-    particion = modelo.particion_json
-    if not (date.fromisoformat(particion["inicio_prueba"]) <= fecha_objetivo <= date.fromisoformat(particion["fin_prueba"])):
+    if not fecha_pronosticable(modelo, fecha_objetivo):
         raise ErrorAPI(422, "FECHA_FUERA_DE_PRUEBA", "La fecha objetivo debe estar en la prueba reservada.")
     catalogo = listar_skus_bakery(sesion)
     sku_por_id = {producto_id: catalogo[producto_id] for producto_id in producto_ids if producto_id in catalogo}

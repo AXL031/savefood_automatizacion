@@ -33,6 +33,7 @@ from app.modules.desperdicio.rutas import router as desperdicio_router
 from app.modules.excedentes.rutas import router as excedentes_router
 from app.modules.produccion.rutas import router as produccion_router
 from app.modules.notificaciones.rutas import router as notificaciones_router
+from app.modules.simulacion.rutas import router as simulacion_router
 
 app = FastAPI(title="FoodSave API", version="0.1.0")
 
@@ -84,6 +85,7 @@ app.include_router(desperdicio_router, prefix="/api/v1")
 app.include_router(excedentes_router, prefix="/api/v1")
 app.include_router(produccion_router, prefix="/api/v1")
 app.include_router(notificaciones_router, prefix="/api/v1")
+app.include_router(simulacion_router, prefix="/api/v1")
 
 
 @app.get("/salud")

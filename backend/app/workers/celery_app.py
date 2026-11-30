@@ -54,6 +54,16 @@ celery_app.conf.update(
             "schedule": 30.0,
             "options": {"expires": 30},
         },
+        "simulacion-preparar": {
+            "task": "foodsave.simulacion_preparar",
+            "schedule": 120.0,
+            "options": {"expires": 120},
+        },
+        "simulacion-vender": {
+            "task": "foodsave.simulacion_vender",
+            "schedule": 60.0,
+            "options": {"expires": 60},
+        },
     },
 )
 
@@ -133,3 +143,23 @@ def notificar_avisos_externos():
     from app.core.base_datos import SessionLocal
     from app.modules.notificaciones.servicio import procesar
     return procesar(SessionLocal)
+
+
+@celery_app.task(name="foodsave.simulacion_preparar", ignore_result=True)
+def simulacion_preparar():
+    """Prepara carga, precios, historial hasta ayer, plan y producción en la instalación demo."""
+    from app.core.base_datos import SessionLocal
+    from app.modules.simulacion.servicio import habilitada, preparar
+    if not habilitada():
+        return None
+    return preparar(SessionLocal)
+
+
+@celery_app.task(name="foodsave.simulacion_vender", ignore_result=True)
+def simulacion_vender():
+    """Genera ventas en vivo (caja y tienda) en la instalación demo."""
+    from app.core.base_datos import SessionLocal
+    from app.modules.simulacion.servicio import habilitada, vender
+    if not habilitada():
+        return None
+    return vender(SessionLocal)

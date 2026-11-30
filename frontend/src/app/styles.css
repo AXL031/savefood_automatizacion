@@ -921,6 +921,10 @@ tbody tr:hover { background: var(--color-primario-tenue); }
 .ma-pager-link:hover { border-color: var(--color-primario-borde); box-shadow: var(--ma-sombra-1); text-decoration: none; }
 .return-flow { background: var(--color-primario-tenue); border-color: var(--color-primario-borde); border-radius: var(--ma-radio); }
 
+/* Franja de la instalación de demostración con ventas simuladas. */
+.simulacion-banda { align-items: center; margin-bottom: 16px; }
+.simulacion-banda strong { color: var(--color-primario-oscuro, inherit); }
+
 /* ---------- Inicio: tablero del ciclo ---------- */
 .ma-welcome { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .ma-welcome h1 { margin: 8px 0 4px; }

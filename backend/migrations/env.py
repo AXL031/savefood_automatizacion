@@ -13,6 +13,7 @@ from app.modules.automatizaciones.modelos import ProgramacionDemo, EjecucionAuto
 from app.modules.productos.modelos import Producto, SkuProducto  # noqa: F401
 from app.modules.ventas.modelos import ImportacionVenta, VentaDiaria, RevisionVenta  # noqa: F401
 from app.modules.ventas.modelos_caja import PrecioVenta, CotizacionVenta, TicketVenta, LineaTicketVenta, SalidaLoteVenta  # noqa: F401
+from app.modules.simulacion.modelos import EstadoSimulacion  # noqa: F401
 from app.modules.pronosticos.modelos import ArtefactoModelo, CorridaPronostico, Pronostico, EvaluacionPronostico  # noqa: F401
 from app.modules.inicializacion.modelos import ConfiguracionInicial  # noqa: F401
 from app.modules.ingredientes.modelos import Ingrediente  # noqa: F401
