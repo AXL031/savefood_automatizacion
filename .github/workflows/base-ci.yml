@@ -32,6 +32,8 @@ jobs:
           npm run typecheck --prefix frontend
           node scripts/verificar-caja.cjs
           node scripts/verificar-entradas.cjs
+          node scripts/verificar-notificaciones.cjs
+          node scripts/verificar-marco-pagina.cjs
       - name: Construir y arrancar
         run: docker compose up --build -d
       - name: Confirmar migración aplicada al arrancar
