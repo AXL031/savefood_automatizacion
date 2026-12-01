@@ -4,7 +4,7 @@ import { TablaDatos } from "@/components/tables/TablaDatos";
 import { cerrarDia, listarCierres } from "@/services/ventas";
 import type { CierreDia as Cierre, ResultadoCierre } from "@/types/ventas";
 
-/** Consolida las ventas de caja y tienda de un día en el historial que usa el modelo de pronóstico. */
+/** Consolida las ventas de caja de un día en el historial que usa el modelo de pronóstico (la tienda queda fuera, ADR-009). */
 export function CierreDia({ token, alCerrar }: { token: string; alCerrar?: () => void }) {
   const [cierres, setCierres] = useState<Cierre[]>([]), [hoy, setHoy] = useState("");
   const [fecha, setFecha] = useState(""), [terminada, setTerminada] = useState(false);
@@ -33,7 +33,7 @@ export function CierreDia({ token, alCerrar }: { token: string; alCerrar?: () =>
 
   const esHoy = fecha !== "" && fecha === hoy;
   return <section className="card section-space" aria-labelledby="titulo-cierre-dia">
-    <div className="section-heading"><div><h2 id="titulo-cierre-dia">Cierre del día</h2><p>Suma las ventas confirmadas de caja y tienda de un día y las agrega al historial con el que se entrena el modelo de pronóstico. El día anterior se cierra solo cada madrugada.</p></div></div>
+    <div className="section-heading"><div><h2 id="titulo-cierre-dia">Cierre del día</h2><p>Suma las ventas confirmadas de caja de un día y las agrega al historial con el que se entrena el modelo de pronóstico. Las compras de la tienda en línea descuentan stock, pero no entran a este historial. El día anterior se cierra solo cada madrugada.</p></div></div>
     <div className="form-grid">
       <label className="field">Día a cerrar<input type="date" value={fecha} max={hoy || undefined} onChange={e => { setFecha(e.target.value); setResultado(null); }} /></label>
       <div className="form-actions"><button className="button-primary" disabled={ocupado || !fecha || (esHoy && !terminada)} onClick={() => void cerrar()}>{ocupado ? "Cerrando…" : "Cerrar día"}</button></div>

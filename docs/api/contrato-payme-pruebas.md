@@ -50,8 +50,9 @@ FoodSave disponible. Las APIs reales de catálogo/stock/pedido siguen pendientes
 | Ruta | Entrada / comportamiento |
 |---|---|
 | `GET /configuracion` | Solo disponibilidad, ambiente de pruebas y cuatro métodos; sin credenciales. |
-| `POST /cotizar` | `{lineas:[{producto_id,cantidad}]}`; cotización del catálogo de prueba, sin efecto. |
+| `POST /cotizar` | `{lineas:[{producto_id,cantidad}]}`; cotización sin efecto (catálogo de prueba o, en modo `api`, FoodSave). **Desde el 30-11-2026 (FUN-002):** `disponible` y `cantidad_maxima` dependen solo de `estado_stock`. Agotado admite 0, `ULTIMAS_UNIDADES` 1 y `DISPONIBLE` 6 por línea, de modo que la respuesta no permite deducir el stock real probando cantidades. `POST /pagos` aplica el mismo tope y devuelve `409 STOCK_INSUFICIENTE`. Riesgo residual: con promoción, el subtotal sigue mostrando cuántas unidades (hasta el tope) tienen precio promocional. |
 | `POST /` | `clave_checkout` UUID4, método, líneas, comprador `{nombres,apellidos,correo}`, entrega; persiste operación, obtiene nonce y devuelve configuración Flex de un solo método. |
+| `GET /mios` | FUN-006 (30-11-2026): cabecera `X-Sesion-Cliente` con el token de la tienda. La API valida el token con FoodSave (`GET /api/v1/tienda/sesion`, solo HTTP) y lista los 50 pagos más recientes vinculados a ese cliente, desde cualquier dispositivo. Sin sesión válida: `401 SESION_CLIENTE_REQUERIDA`. El checkout sigue siendo de **comprador invitado**: `POST /` acepta la misma cabecera opcional y, si es válida, guarda el vínculo en `pago_cliente`; si es inválida o falta, la compra sigue sin vínculo. |
 | `GET /{id}` | Capacidad en `Authorization: Bearer <clave_checkout>`; snapshot y resultado seguro del pago. |
 | `POST /{id}/verificar` | Misma capacidad, `{transaction_id?:string}`; consulta Payme, contrasta comercio/operación/método/monto/moneda y persiste estado. |
 | `POST /notificaciones` | Body crudo y header `signature`; verificación RSA PKCS1v15/SHA-512 con llave de preproducción; no acepta callbacks del navegador como evidencia. |
@@ -86,4 +87,16 @@ Sin inicio de sesión ni restricción Gmail para iniciar pagos sandbox. El check
 muestra solo datos de entrega y método de pago; comprador con nombres/apellidos y
 correo válido de cualquier proveedor como datos de facturación Payme. T02 Google
 queda opcional en la navegación y separado del permiso de iniciar esta prueba.
-Las rutas de checkout no aceptan ni exigen un token Google/administrativo.
+El checkout acepta una sesión de cliente opcional mediante `X-Sesion-Cliente`. La tienda valida la sesión por HTTP con `GET /api/v1/tienda/sesion/vinculo` en FoodSave. La identidad se deriva del emisor y sujeto de Google verificados y queda vinculada al crear el pago en la misma transacción. Una sesión inválida permite comprar como invitado. La tabla SQLite `identidad_pago` se agrega al arrancar.
+
+`GET /api/v1/pagos/mios` devuelve hasta 50 operaciones de esa identidad. Los pagos previos vinculados solo por ID numérico conservan acceso con la capacidad del navegador que los inició. Las sesiones de cliente emitidas antes de este cambio requieren volver a iniciar sesión con Google.
+
+
+## Límites, tamaño de pedido, retención y diagnóstico (30-11-2026, auditoría Parte 3)
+
+- **SEC-001:** `POST /cotizar` (120 por minuto) y `POST /` (20 cada 10 minutos) están limitados por IP: `429 DEMASIADAS_SOLICITUDES`. Un pedido admite hasta `TIENDA_MAX_UNIDADES_POR_PEDIDO` unidades en total (40 por defecto); si se supera, `422 PEDIDO_DEMASIADO_GRANDE`. Detrás de Docker Desktop todas las peticiones locales comparten la IP del gateway, así que en local el límite es casi global. En producción, la IP real debe llegar por un proxy de confianza.
+- **SEC-006:** el conciliador anonimiza comprador y entrega (`(retirado)`) de los pagos terminales con más de `TIENDA_RETENCION_DIAS` días (90 por defecto). Se conservan importe, estado, operación y cotización. El lote selecciona solo pagos elegibles que aún tienen datos pendientes de retiro. Los pagos en curso y las ventas aprobadas pendientes de registro permanecen disponibles para conciliación.
+- **SEC-003:** `TIENDA_DOCS_HABILITADA=0` oculta `/docs` y `/openapi.json`.
+- **OPS-003:** cada respuesta lleva `X-Request-ID`; los 500 devuelven `error.id_peticion` y registran la traza (archivo, línea y función) sin el mensaje de la excepción.
+
+**Cotización pública.** El tope por línea se deduce del estado de stock. Una línea inadmisible devuelve `disponible: false`, `cantidad_maxima`, `subtotal: null` y remueve los segmentos de promoción. El total queda en `null` y se omite la huella mientras haya una línea inadmisible. Crear el pago en ese estado devuelve `409 STOCK_INSUFICIENTE` antes de reservar o pedir un nonce.

@@ -16,7 +16,7 @@ from app.modules.compras.modelos import PedidoCompra
 from app.modules.compras.servicio import detalle_pedido
 from . import esquemas as e
 from .modelos import RegistroOperacion, PromocionOperacion, AvisoOperacion, SolicitudProveedor
-from .servicio import configuracion, fecha_operativa, producidos, producir
+from .servicio import anular_produccion, configuracion, fecha_operativa, producidos, producir
 from .proveedores import crear_enlace, detalle_publico, responder, recibir_asistido
 from . import enlaces_http  # noqa: F401; oculta token en el log HTTP
 
@@ -64,6 +64,16 @@ def resumen(u=Depends(identidad_actual),s:Session=Depends(obtener_sesion)):
 @router.post('/operaciones/producciones')
 def produccion(entrada:e.Produccion,u=Depends(identidad_actual),s:Session=Depends(obtener_sesion)):
     r=producir(s,entrada.model_dump(mode='json'),u.id);resultado={'id':r.id,**r.resultado};confirmar(s);return {'datos':resultado}
+
+
+class AnularProduccion(e.Estricto):
+    motivo:str=Field(min_length=5,max_length=200)
+
+
+@router.post('/operaciones/producciones/{id}/anular')
+def anular_tanda(id:int,entrada:AnularProduccion,u=Depends(requiere_administrador),s:Session=Depends(obtener_sesion)):
+    """FUN-004: compensa lote e insumos de una tanda sin movimientos posteriores (solo administrador)."""
+    r=anular_produccion(s,id,entrada.motivo,u.id);resultado={'id':r.id,**r.resultado};confirmar(s);return {'datos':resultado}
 
 
 @router.put('/operaciones/configuracion')

@@ -165,7 +165,8 @@ def resumen_evaluacion(sesion: Session, modelo_id: int | None = None, *,
     from metricas import ParEvaluacion
 
     modelo = (sesion.get(ArtefactoModelo, modelo_id) if modelo_id is not None else
-              sesion.scalar(select(ArtefactoModelo).order_by(ArtefactoModelo.id.desc()).limit(1)))
+              sesion.scalar(select(ArtefactoModelo).where(ArtefactoModelo.estado == "LISTO_DEMO")
+                            .order_by(ArtefactoModelo.id.desc()).limit(1)))
     if modelo is None:
         if modelo_id is not None:
             raise ErrorAPI(404, "MODELO_NO_ENCONTRADO", "El modelo seleccionado no existe.")

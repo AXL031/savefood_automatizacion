@@ -40,7 +40,7 @@ Respuesta exitosa: `{"datos": {...}, "metadatos": {...}}`; `metadatos` puede omi
 
 ### Contrato A01 disponible: acceso y configuración
 
-`POST /autenticacion/iniciar-sesion` recibe `{"correo":"admin@example.com","contrasena":"..."}` y devuelve `datos.token_acceso`, `datos.tipo = bearer` y `datos.expira_en` UTC. `GET /autenticacion/mi-perfil` devuelve `datos = {id, correo, nombre, rol}`. Ambas rutas usan los roles `ADMINISTRADOR`/`OPERADOR`. Toda ruta protegida usa `app.core.identidad.identidad_actual`; las escrituras administrativas usan `requiere_administrador`. Falta de Bearer devuelve `401 AUTENTICACION_REQUERIDA`, credencial inválida `401 CREDENCIAL_INVALIDA`, usuario inactivo `401 USUARIO_NO_DISPONIBLE` y rol Operador en escritura administrativa `403 PERMISO_DENEGADO`. Credenciales incorrectas en inicio devuelven `401 CREDENCIALES_INVALIDAS` sin revelar cuál dato falló. No hay renovación: el cliente vuelve al inicio al recibir 401 en una ruta protegida.
+`POST /autenticacion/iniciar-sesion` recibe `{"correo":"admin@example.com","contrasena":"..."}` y devuelve `datos.token_acceso`, `datos.tipo = bearer` y `datos.expira_en` UTC. `GET /autenticacion/mi-perfil` devuelve `datos = {id, correo, nombre, rol}`. Ambas rutas usan los roles `ADMINISTRADOR`/`OPERADOR`. Toda ruta protegida usa `app.core.identidad.identidad_actual`; las escrituras administrativas usan `requiere_administrador`. Falta de Bearer devuelve `401 AUTENTICACION_REQUERIDA`, credencial inválida `401 CREDENCIAL_INVALIDA`, usuario inactivo `401 USUARIO_NO_DISPONIBLE` y rol Operador en escritura administrativa `403 PERMISO_DENEGADO`. Credenciales incorrectas en inicio devuelven `401 CREDENCIALES_INVALIDAS` sin revelar cuál dato falló. Tras 5 fallos de un mismo correo en 15 minutos, el inicio devuelve `429 DEMASIADOS_INTENTOS` hasta que vence la ventana, aunque la contraseña sea correcta. Un acceso correcto reinicia el contador, que vive en la memoria del proceso de la API: se reinicia al reiniciar la API (ARQ-013, 30-11-2026). No hay renovación: el cliente vuelve al inicio al recibir 401 en una ruta protegida. **Cierre de sesión (FUN-007, 30-11-2026, migración 0028):** el token lleva `iat`; `POST /autenticacion/cerrar-sesion` (Bearer) fija `usuario.sesiones_validas_desde` y desde ese momento todo token anterior del usuario, en cualquier dispositivo, devuelve `401 SESION_CERRADA`. Un inicio de sesión posterior vuelve a ser válido (granularidad de 1 s).
 
 `GET /negocios/actual` (Bearer) devuelve, por ejemplo, `{"datos":{"id":1,"nombre":"Comercio de demostración","zona_horaria":"America/Lima","moneda":"PEN","modo_envio_pedidos":"REQUIERE_APROBACION"}}`. `PATCH /negocios/actual` (Administrador) acepta cualquier subconjunto no vacío de `nombre`, `zona_horaria`, `moneda` y `modo_envio_pedidos`, y devuelve el mismo cuerpo actualizado. `null`, campos desconocidos y cuerpo vacío producen `422 DATOS_INVALIDOS`. Zona horaria debe existir en IANA; moneda son tres letras ASCII mayúsculas; modo es `REQUIERE_APROBACION` o `AUTOMATICO`. La respuesta 422 incluye detalles de campo y no guarda cambios parciales. El valor inicial del modo es `REQUIERE_APROBACION`. La función pública `app.modules.negocios.servicio.obtener_modo_envio_pedidos(sesion)` lee el modo vigente dentro de la sesión del consumidor, sin hacer commit; Aguirre debe copiarlo al crear cada pedido, de modo que un cambio posterior no altere pedidos ya creados. La revisión `0001a_configuracion` agrega y restringe la columna de modo; la futura `0002` de los demás dominios debe depender de `0001c_motor`.
 
@@ -120,7 +120,7 @@ cuántas y agrega por fecha y artículo antes de validar.
   `mensaje_error` indicando qué falta: la instalación **no** se declara
   inicializada por una carga parcial.
 
-**Rutas de catálogo y ventas (E01/E04):** `GET /productos` (con `solo_demo`),
+**Rutas de catálogo y ventas (E01/E04):** `GET /productos` (con `solo_demo` y `solo_pronosticables`),
 `GET /ventas` (filtros `producto_id`, `desde`, `hasta`, `limite`; `422
 RANGO_INVALIDO` si la fecha inicial es posterior a la final),
 `GET /ventas/{id}/revisiones` y `PATCH /ventas/{id}` (Administrador, exige
@@ -414,3 +414,16 @@ GET /ventas?limite=25&desplazamiento=50&producto_id=1&desde=2022-08-01&hasta=202
 ## Ampliación vigente · 28-10-2026 · Tienda por API
 
 [Integración de tienda independiente](contrato-integracion-tienda.md): catálogo/publicaciones, cotización/reservas y registro idempotente de tickets TIENDA. Amplía el corte histórico de caja y Payme, sin implementar cierre/ML.
+
+
+## Diagnóstico, documentación y límites públicos (30-11-2026, auditoría Parte 3)
+
+- **OPS-003:** todas las respuestas de la API llevan `X-Request-ID`; si el cliente envía uno válido (8-64 caracteres `[A-Za-z0-9_-]`), se conserva. Los `500 ERROR_INTERNO` incluyen `error.id_peticion`, y el log registra el tipo y la traza (archivo:línea:función) **sin el mensaje** de la excepción, que puede contener parámetros con datos personales.
+- **SEC-003:** `API_DOCS_HABILITADA=0` deshabilita `/docs`, `/redoc` y `/openapi.json` (recomendado en producción).
+- **SEC-001:** `POST /tienda/sesion/google` admite `TIENDA_LIMITE_SESION_POR_MINUTO` (30) por IP; si se supera, `429 DEMASIADAS_SOLICITUDES`.
+
+## Fronteras verificadas tras la auditoría del PR #27
+
+- `GET /productos?solo_pronosticables=true` aplica la elegibilidad del diagnóstico de Automatización: producto activo y mapeo vigente de ventas `bakery`. El alta manual queda disponible en el catálogo comercial.
+- `POST /autenticacion/cerrar-sesion` y `POST /tienda/sesion/cerrar` conservan el cierre global. Las interfaces esperan su respuesta durante un máximo de cinco segundos. Si el servidor no confirma la revocación, cierran la sesión local y muestran un aviso.
+- `GET /tienda/sesion/vinculo` requiere el Bearer de cliente. La respuesta `{"datos":{"vinculo":"<64 dígitos hexadecimales>"}}` es estable para la cuenta Google, incluso si el ID local cambia. El JWT de cliente incluye esa identidad para detectar cambios del titular local.

@@ -221,9 +221,24 @@ def test_ajustar_pausa_e_intensidad_y_permisos(entorno, monkeypatch):
     assert r2.json()["datos"]["pausada"] is False
 
 
+def test_clave_publica_solo_con_web_local(entorno, monkeypatch):
+    """ARQ-008: la clave versionada no crea cuenta si la web se publica fuera del equipo."""
+    monkeypatch.delenv("SIMULACION_ADMIN_CORREO", raising=False)
+    monkeypatch.delenv("SIMULACION_ADMIN_CLAVE", raising=False)
+    monkeypatch.setenv("SIMULACION_HABILITADA", "1")
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://foodsave.example.com")
+    _, sesiones, _, _, _ = entorno
+    with sesiones.begin() as s:
+        assert servicio.administrador_demo(s) is False
+    monkeypatch.setenv("SIMULACION_ADMIN_CLAVE", "otra-clave-larga-de-demo-2026")
+    with sesiones.begin() as s:
+        assert servicio.administrador_demo(s) is True
+
+
 def test_administrador_fijo_por_defecto_puede_iniciar_sesion(entorno, monkeypatch):
     monkeypatch.delenv("SIMULACION_ADMIN_CORREO", raising=False)
     monkeypatch.delenv("SIMULACION_ADMIN_CLAVE", raising=False)
+    monkeypatch.delenv("PUBLIC_BASE_URL", raising=False)
     http, sesiones, _, _, _ = entorno
 
     # Fuera de la demostración nunca se crea la cuenta de clave pública.

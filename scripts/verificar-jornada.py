@@ -41,7 +41,7 @@ with SessionLocal() as s:
     assert all(nombre_negocio(s) in m and 'Insumos:' in m for m in mensajes)
     (evidencia/'mensajes-previstos.txt').write_text('\n\n'.join(mensajes)+'\n')
     fecha_ayer=date.fromisoformat(esc['ayer'])
-    venta_diaria=dict(s.execute(select(VentaDiaria.producto_id,VentaDiaria.unidades_vendidas).where(VentaDiaria.fecha_local==fecha_ayer,VentaDiaria.producto_id.in_(esc['producto_ids']))).all())
+    venta_diaria=dict(s.execute(select(VentaDiaria.producto_id,VentaDiaria.unidades_vendidas).where(VentaDiaria.fecha_local==fecha_ayer,VentaDiaria.producto_id.in_(esc['producto_ids']),VentaDiaria.unidades_vendidas.is_not(None))).all())
     agregados=dict(s.execute(select(LineaTicketVenta.producto_id,func.sum(LineaTicketVenta.cantidad)).join(TicketVenta).where(
         TicketVenta.fecha_local==fecha_ayer,TicketVenta.clave.like('prueba-jornada-'+esc['fecha']+'-ticket-ayer-%')).group_by(LineaTicketVenta.producto_id)).all())
     assert venta_diaria==agregados,'Tickets de ayer e histórico sintético deben coincidir.'

@@ -6,6 +6,8 @@ Leer [dependencias](../dependencias.md) y [reglas del registro](README.md). Este
 
 ## Resumen vigente
 
+- **30-11-2026 · Max Rojas con Claude Code, corrección ARQ-001 (frontera Tienda/Ventas/ML):** el cierre del día consolida solo tickets PRESENCIAL; los TIENDA ya no entran a `venta_diaria` (ADR-009 §5). Se retiró `RESERVAS_PENDIENTES`. Cambios locales, sin commit; requiere revisión de Sanchez (Ventas) y Bohorquez (ML). Ver bitácora del 30-11-2026.
+- **30-11-2026 · Max Rojas con Claude Code, T02 (configuración, ARQ-004):** Google real activo en la tienda independiente (`:3101`). El ID va en `tienda/.env` (botón) y en el `.env` de la raíz (verificación). La [guía](../../api/configurar-google-tienda.md) se actualizó al proyecto separado. El primer inicio de sesión con una cuenta real queda pendiente de prueba en el navegador.
 - **21-10-2026 · Max Rojas con Claude Code, T02 (backend real):** inicio de sesión con Google implementado (migración `0019_tienda_clientes`, `/api/v1/tienda/sesion*`). Requiere `GOOGLE_CLIENT_ID` en `.env` ([guía](../../api/configurar-google-tienda.md)); sin él la tienda sigue con login simulado. Catálogo, stock y pedidos siguen de ejemplo.
 - **21-10-2026 · Max Rojas con Claude Code, T02–T05 (interfaz):** tienda del cliente en `/tienda` desde el Figma «PaginaCliente»: inicio, menú, canasta y pago simulado, confirmación y mis pedidos. **Funciona con datos de ejemplo en el navegador**; backend T01–T04 pendiente. Ver bitácora del 21-10-2026.
 - **20-10-2026 · Max Rojas con Claude Code, T01–T05 (diseño):** documentada la tienda del cliente: [ADR-009](../../arquitectura/decisiones/ADR-009-tienda-cliente.md), [contrato](../../api/contrato-tienda.md), ampliación en la guía de alcance, regla de stock en AGENTS.md y tareas en responsabilidades. **Sin código, migración ni pantalla.** Siguiente paso: revisión de Vera/Edu/Axel y luego migración `0019_tienda`.
@@ -17,6 +19,165 @@ Leer [dependencias](../dependencias.md) y [reglas del registro](README.md). Este
 - **Siguiente paso:** revisar los cambios locales y completar CI remoto, reproducción en otra PC y prueba Telegram real autorizada. La instalación habitual ya está actualizada y activa. Cambios locales, sin commit ni publicación.
 
 ## Bitácora
+
+### 30-11-2026 America/Lima — Auditoría Parte 3: seguridad, operación, calidad y pruebas
+
+- **Autor y responsable:** Max Rojas, con Claude Code, a pedido del usuario. Toca la infraestructura (Cueva), Ingredientes y Recetas (Rojas), Inventario (Vera) y el frontend común (Sanchez) con cambios localizados.
+- **Estado:** INTEGRADO en la instalación habitual. Ambos proyectos se reconstruyeron; los servicios con *healthcheck* están `healthy`. Sin migraciones nuevas.
+- **Qué cambió, por hallazgo:**
+  - **SEC-001:** límites por IP en la tienda ([limites.py](../../../tienda/backend/checkout/limites.py)): `POST /pagos/cotizar` 120 por minuto, `POST /pagos` 20 cada 10 minutos y hasta 40 unidades por pedido (`422 PEDIDO_DEMASIADO_GRANDE`). En FoodSave, `POST /tienda/sesion/google` admite 30 por minuto ([app/core/limites.py](../../../backend/app/core/limites.py)). Todo responde `429 DEMASIADAS_SOLICITUDES` y se configura por entorno. Limitación: en local, detrás de Docker Desktop, la IP es compartida.
+  - **SEC-003:** `API_DOCS_HABILITADA` y `TIENDA_DOCS_HABILITADA` (1 en local, 0 recomendado en producción).
+  - **SEC-006:** el conciliador retira los datos personales de los pagos terminales con más de `TIENDA_RETENCION_DIAS` (90 días) (`pagos.retirar_datos_personales`).
+  - **OPS-001 / OPS-002 / OPS-007:** `restart: unless-stopped` en api, worker, beat y frontend; *healthchecks* en api, worker (`celery inspect ping`), frontend y en la API y el frontend de la tienda; el calendario de beat queda en el volumen `beat_schedule`.
+  - **OPS-003:** `X-Request-ID` en las dos API; los 500 devuelven `id_peticion` y registran la traza sin el mensaje de la excepción.
+  - **OPS-004:** [scripts/respaldar.py](../../../scripts/respaldar.py) con `pg_dump` y la SQLite de la tienda, ambos verificados. `--probar-restauracion` se ejecutó: 60 tablas restauradas con los mismos conteos.
+  - **QA-001 / QA-002:** ruff con reglas de errores reales (E9, F63, F7, F82) y `pytest-cov` (informe sin umbral) en CI.
+  - **QA-003:** listado de ingredientes con 3 consultas en lugar de 3 por fila (`contar_lineas_por_ingrediente`, `contar_lotes_por_ingrediente`).
+  - **QA-004:** pruebas `node --test` del frontend del Administrador para conversión de unidades, fechas y etiquetas (`npm test`, sin dependencias nuevas), y el E2E de integración [scripts/e2e-tienda.py](../../../scripts/e2e-tienda.py) con su job de CI `e2e-integracion-tienda`.
+- **Sin cerrar:**
+  - **SEC-002:** requiere credenciales de Payme preproducción.
+  - **OPS-005:** TLS y dominio, solo en un despliegue real.
+  - **QA-005:** CI remoto, que requiere `push`.
+  - **SEC-004:** tokens en Web Storage; cambiar a cookies `HttpOnly` es una decisión de arquitectura.
+  - **OPS-006:** etiquetas de imagen, de prioridad baja.
+- **Pruebas:**
+  - SQLite (desde `backend/`): 424 pasan y 36 omitidas por PostgreSQL. Cobertura medida por primera vez: **89 % de sentencias de `app`**.
+  - PostgreSQL y Redis temporales: 397 pasan, sin omitidas.
+  - Tienda: backend 45 y frontend 13. Frontend del Administrador: `node --test` 5/5. `next build` OK en los dos frontends. ruff: sin errores.
+  - `scripts/e2e-tienda.py`: 17/17 comprobaciones OK, con el entorno eliminado al terminar.
+  - En vivo: `X-Request-ID` presente, contenedores `healthy`, `restart=unless-stopped` y `celerybeat-schedule` en el volumen.
+- **Commit/PR:** cambios locales, sin commit.
+
+### 30-11-2026 America/Lima — Auditoría funcional: FUN-003 a FUN-008
+
+- **Autor y responsable:** Max Rojas, con Claude Code, a pedido del usuario. Toca Productos e Inicialización (Sanchez), Producción e Inventario (Cueva/Vera), Acceso (Cueva), ML (Bohorquez) y Tienda (Rojas), con cambios localizados.
+- **Estado:** INTEGRADO en la instalación habitual. FoodSave y la tienda se reconstruyeron; la base viva pasó a `0028_sesiones_revocables`, con respaldo previo `C:\Users\Usuario\respaldos-foodsave\foodsave-pre-0028-20261130-043408.dump` (60 tablas).
+- **Qué cambió, por hallazgo:**
+  - **FUN-003 (alta manual de productos, T01):** `POST /productos` y `PATCH /productos/{id}`, solo administrador; servicio en [productos/servicio.py](../../../backend/app/modules/productos/servicio.py). El código es único e inmutable y el producto nace con `demostrar=false` y sin SKU (no se pronostica). Exige la carga inicial terminada (`CARGA_INICIAL_PENDIENTE`), porque la primera carga compara el catálogo completo. No permite desactivar con reservas de tienda activas (`PRODUCTO_CON_RESERVAS`). La pantalla [Productos](../../../frontend/src/app/productos/page.tsx) permite registrar y editar (nombre y estado).
+  - **FUN-004 (anular tanda):** `POST /operaciones/producciones/{id}/anular` (administrador, con motivo) en [operaciones/servicio.py](../../../backend/app/modules/operaciones/servicio.py). Solo si el lote conserva todo su saldo. Compensa con `AJUSTE` el lote y cada consumo de insumo, marca `resultado.anulacion` y `producidos()` la excluye, así que la cantidad vuelve a lo pendiente. Es idempotente. En Operación diaria → Últimas operaciones hay un botón «Anular».
+  - **FUN-005 (XLSX sin tope):** como mucho 1 000 000 filas por hoja y 64 columnas en [lectores.py](../../../backend/app/modules/inicializacion/lectores.py) (`413 ARCHIVO_DEMASIADO_GRANDE`).
+  - **FUN-006 (historial de pedidos):** por decisión del usuario, vínculo opcional sin abandonar el checkout de invitado. Con cabecera `X-Sesion-Cliente`, la API de la tienda valida el token con FoodSave por HTTP (`integracion.cliente_de_sesion`) y guarda `pago_cliente`, una tabla nueva en la SQLite de la tienda creada por `create_all`. `GET /pagos/mios` lista las compras de la cuenta. «Mis compras» muestra «Compras de tu cuenta». CORS de la tienda admite la cabecera. Esto amplía sin contradecir ADR-010 («comprador invitado»), y la decisión de fondo de ARQ-003 sigue con Axel.
+  - **FUN-007 (revocación de sesión):** migración aditiva [0028](../../../backend/migrations/versions/0028_sesiones_revocables.py) con `sesiones_validas_desde` en `usuario` y `cliente`. Los tokens llevan `iat`. `POST /autenticacion/cerrar-sesion` y `POST /tienda/sesion/cerrar` revocan todos los tokens anteriores (`401 SESION_CERRADA`). Ambos frontends llaman al servidor al cerrar sesión. Se actualizaron `conciliar_local.PUBLICADAS` y las pruebas de cabeza.
+  - **FUN-008 (catboost_info):** `allow_writing_files=False` en [artefacto.py](../../../foodsave-ml/artefacto.py).
+- **Contratos:** `contratos.md`, `contrato-operacion-integrada.md`, `contrato-importaciones.md`, `rutas-api.md`, `contrato-tienda.md` y `contrato-payme-pruebas.md`.
+- **Pruebas:**
+  - SQLite, copia escribible: 420 pasan y 36 omitidas por PostgreSQL. Las nuevas son `test_productos_manual.py` (3), `test_anular_tanda.py` (2), `test_cierre_sesion.py` (2) y `test_lectores_limites.py` (4).
+  - PostgreSQL y Redis temporales: `alembic upgrade head` → 0028 y 393 pasan, sin omitidas. Se verificó además que CatBoost ya no crea `catboost_info/`.
+  - Tienda: backend 43 (nuevas `test_pago_con_sesion…` y `test_cliente_de_sesion…`) y frontend 13. Los dos `next build` (Administrador y tienda) compilan.
+  - En vivo: los endpoints nuevos responden 401 sin credenciales, el preflight `X-Sesion-Cliente` da 200 y las páginas `/productos`, `/operaciones`, `/tienda/pedidos` y `/tienda/carrito` dan 200.
+  - **No verificado en vivo:** el alta de productos, la anulación de tandas y el cierre de sesión con una cuenta real (no se usaron credenciales administrativas), ni la vinculación con un login Google real.
+- **Commit/PR:** cambios locales, sin commit.
+
+### 30-11-2026 America/Lima — Auditoría funcional: FUN-001, FUN-002 y FUN-009
+
+- **Autor y responsable:** Max Rojas, con Claude Code, a pedido del usuario. FUN-002 es del bloque Tienda. FUN-001 toca Indicadores (Bohorquez) y FUN-009 corrige este registro.
+- **Estado:** INTEGRADO en la instalación habitual (API de FoodSave, API y frontend de la tienda reconstruidos).
+- **FUN-001 (KPI de cobertura del cierre):** [indicadores.py](../../../backend/app/modules/informes/indicadores.py) `historial_operativo` cuenta solo los tickets de `ventas.cierre.CANALES` (PRESENCIAL), igual que el cierre. Antes, una venta TIENDA bajaba la cobertura aunque el cierre estuviera completo; era una regresión de ARQ-001. Se actualizó [contrato-indicadores.md](../../api/contrato-indicadores.md) y se añadió una aserción a `test_solo_caja_se_consolida…`: una venta de caja y una TIENDA el mismo día dan 100 %.
+- **FUN-002 (stock deducible por cotización):** por decisión del usuario, tope estricto. `aplicar_tope_publico` en [pagos.py](../../../tienda/backend/checkout/pagos.py) deriva `disponible` y el nuevo `cantidad_maxima` solo del estado: AGOTADO 0, ULTIMAS_UNIDADES 1 y DISPONIBLE 6. Se aplica en las dos cotizaciones públicas: ejemplo y `integracion.cotizar_comercio` en modo api. `POST /pagos` usa el mismo tope (`409 STOCK_INSUFICIENTE`). La cotización privada de FoodSave sigue exacta. El carrito limita el botón «+» y muestra «Máximo N por pedido». Contratos actualizados: [Payme](../../api/contrato-payme-pruebas.md) e [integración](../../api/contrato-integracion-tienda.md). **Costo aceptado:** como máximo 1 unidad por pedido de un producto en «últimas unidades» y 6 de uno disponible. **Riesgo residual:** el subtotal con promoción muestra cuántas unidades, hasta el tope, tienen precio promocional.
+- **FUN-009:** se anotaron las entradas que atribuían 2 fallos a HEAD. Eran del montaje en solo lectura; las entradas originales se conservan.
+- **Pruebas:**
+  - FoodSave en una copia escribible con SQLite: 409 pasan (incluye `foodsave-ml/tests`) y 36 omitidas por PostgreSQL; cierre e indicadores dan 17 de 17.
+  - Backend de la tienda: 41 pasan, con las nuevas `test_cotizacion_no_permite_deducir_el_stock_exacto` y `test_pago_respeta_el_tope_publico`.
+  - Frontend de la tienda: `next build` y `npm test` 13/13.
+  - En vivo: el sondeo de cantidades 1-7 da `TFFFFFF` para los stocks 3 y 4 y `TTTTTTF` para 6 y 20; las webs responden 200.
+- **Commit/PR:** cambios locales, sin commit.
+
+### 30-11-2026 America/Lima — Hallazgos de prioridad baja de la auditoría (ARQ-006 a ARQ-014)
+
+- **Autor y responsable:** Max Rojas, con Claude Code, a pedido del usuario. Toca áreas de Cueva (acceso, infraestructura), Bohorquez (ML), Aguirre (enlaces) y Vera (promociones e inventario) solo con cambios localizados. La lógica de dominio no cambia.
+- **Estado:** INTEGRADO en la instalación habitual (FoodSave y frontend de la tienda reconstruidos).
+- **Qué cambió, por hallazgo:**
+
+  | Hallazgo | Resultado | Detalle y archivos |
+  |---|---|---|
+  | ARQ-008 | Corregido | La clave de demo por defecto (pública en el repositorio) solo crea la cuenta si la web es local (`localhost`, `127.0.0.1`, `::1`). Si no, registra una advertencia. Ver [simulacion/servicio.py](../../../backend/app/modules/simulacion/servicio.py) y su guía. La cuenta fija de la exposición sigue igual en local. |
+  | ARQ-010 | Correcto según contrato | `contrato-operacion-integrada.md` define la bandera como «agregar enlace al mensaje». El enlace manual del administrador es intencional. Solo se aclaró el comentario de [.env.example](../../../.env.example). |
+  | ARQ-009 | Corregido | Nuevo [backend/requirements.lock](../../../backend/requirements.lock) (73 versiones de la imagen validada), usado con `pip install -c` en el [Dockerfile](../../../backend/Dockerfile) y en CI. La imagen reconstruida coincide exactamente con el lock y `pip check` está limpio. |
+  | ARQ-011 | Corregido (localizado) | [ml_runtime.py](../../../backend/app/modules/pronosticos/ml_runtime.py) solo acepta la carpeta que contiene `metadata.py` y falla de forma explícita si otro paquete oculta `metadata`. Se eliminó la carpeta vacía no versionada `backend/foodsave-ml`, que tapaba a la real. Convertir `foodsave-ml` en paquete propio queda para Bohorquez. |
+  | ARQ-013 | Corregido | Límite de 5 fallos por correo en 15 min → `429 DEMASIADOS_INTENTOS`. En memoria del proceso (un solo worker de uvicorn), reiniciado por un acceso correcto. Ver [autenticacion/rutas.py](../../../backend/app/modules/autenticacion/rutas.py) y `docs/api/contratos.md`. |
+  | ARQ-007 | Verificado, correcto | Un solo camino de aprobación: la regla `/promociones` genera `PromocionOperacion` PENDIENTE (`operaciones/monitoreo.py`), y solo `/operaciones/promociones/{id}/decision` aprueba lo que publica la tienda. |
+  | ARQ-014 | Verificado, correcto | `inventario/ventas.disponibilidad_para_venta` ya resta las reservas activas. |
+  | ARQ-006 | Parcial | ARQ-001 retiró la dependencia `ventas.cierre → comercio`. Queda `ventas/tienda.py ↔ comercio`; moverlo exige acuerdo Sanchez/Axel. |
+  | ARQ-012 | Sin cambios | Restos de migraciones intencionales (`conciliar_local.py`). |
+  | Nuevo (tienda) | Corregido | [servicios.ts](../../../tienda/frontend/src/tienda/servicios.ts): se quitaron las ramas `api` de `confirmarPedido`, `listarPedidos` y `obtenerPedido`, que llamaban a `/api/v1/tienda/pedidos`, inexistente. Los pedidos con número son solo locales; el comentario de cabecera describe el flujo vigente. |
+
+- **Pruebas:**
+  - Contenedor desechable con SQLite y sin montar `foodsave-ml` encima: 344 pasan, 36 omitidas y 2 fallos (**corrección FUN-009:** no eran fallos de HEAD sino del entorno de prueba; ver la entrada «Auditoría funcional: FUN-001, FUN-002 y FUN-009»). Incluye las pruebas nuevas `test_ml_runtime.py` (3), `test_limite_de_intentos_fallidos` y `test_clave_publica_solo_con_web_local`.
+  - Tienda: `next build` compila con chequeo de tipos y `npm test` da 13/13.
+  - En vivo: `/salud` ok; `:3000`, `:3101/tienda` y `/tienda/pedidos` responden 200; `0027 (head)`; `MERMA_AUTOMATICA=1`; `PUBLIC_BASE_URL=:3000`.
+  - El límite de intentos no se probó contra la cuenta real, para no bloquearla.
+- **Commit/PR:** cambios locales, sin commit.
+
+### 30-11-2026 America/Lima — CORS de la tienda limitado a sus rutas (ARQ-003, parte mínima)
+
+- **Autor y responsable:** Max Rojas, con Claude Code. Bloque Tienda; `principal.py` es infraestructura común de Axel Cueva.
+- **Estado:** INTEGRADO en la instalación habitual. La corrección completa (mover la identidad de clientes a la tienda) sigue pendiente de decisión.
+- **Qué cambió:** antes `TIENDA_ORIGIN` estaba permitido por CORS en toda la API de FoodSave. Ahora [principal.py](../../../backend/app/principal.py) usa `CORSPorRuta`: el origen de la tienda solo en `/api/v1/tienda/*`, el del Administrador en toda la API. El resto de la configuración CORS no cambió: sin credenciales, mismos métodos y cabeceras. Documentado en la [guía del módulo](../../../backend/app/modules/tienda/GUIA_DESARROLLO.md).
+- **Pruebas:**
+  - Contenedor desechable con SQLite: `test_tienda_sesion.py` da 9 pasan, con una prueba nueva parametrizada sobre `productos`, `tienda-admin`, `integracion-tienda` y `ventas/tickets`.
+  - Suite completa: 339 pasan, 36 omitidas y 2 fallos. **Corrección FUN-009:** no ocurren en HEAD; venían del montaje en solo lectura (ver la entrada «Auditoría funcional: FUN-001, FUN-002 y FUN-009»).
+  - En vivo, tras reconstruir `api`: preflight de `:3101` → 200 en `/tienda/sesion/google` y 400 en `/productos` y `/tienda-admin/productos`. `:3000` → 200 en ambos. La web del Administrador responde 200.
+- **Commit/PR:** cambios locales, sin commit.
+
+### 30-11-2026 America/Lima — Google real en la tienda independiente (ARQ-004)
+
+- **Autor y responsable:** Max Rojas, con Claude Code. Tarea T02 (Tienda).
+- **Estado:** LISTO_PARA_INTEGRAR. La configuración está aplicada; falta probar el inicio de sesión con una cuenta real.
+- **Qué cambió:** la tienda en vivo usaba el login simulado porque `tienda/.env` no existía y su frontend se compilaba sin `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, aunque FoodSave sí tenía el ID. Se creó `tienda/.env` desde `tienda/.env.example`, ignorado por Git, con el mismo `GOOGLE_CLIENT_ID` del `.env` de la raíz. El resto de valores es igual a los que ya usaba el contenedor: modo `ejemplo`, Payme desactivado, tokens vacíos. Se reconstruyó solo `maria-juanita-tienda-frontend`. La [guía de Google](../../api/configurar-google-tienda.md) se reescribió para el proyecto separado: origen `http://localhost:3101`, ID en los dos `.env`, comando de reconstrucción de la tienda y tabla de errores. El usuario confirmó que el origen `:3101` está registrado en Google Cloud.
+- **Pruebas:**
+  - El bundle de la tienda contiene el ID y el script `accounts.google.com/gsi`.
+  - `/tienda`, `/tienda/menu` y `/tienda/carrito` responden 200, y el catálogo sigue en `modo: ejemplo`.
+  - `POST :8000/api/v1/tienda/sesion/google` con `Origin: http://localhost:3101` y un token falso devuelve 401 `GOOGLE_TOKEN_INVALIDO` con `access-control-allow-origin: http://localhost:3101`. Eso confirma que la API tiene el ID y que CORS admite la tienda.
+  - Se verificó en código que el login simulado genera un token local `ejemplo-N` que la API nunca acepta.
+  - No se ejecutó un inicio de sesión con una cuenta real (requiere navegador y usuario de prueba).
+- **Hallazgo nuevo (bajo, sin corregir):** en modo `api`, `servicios.ts` (`confirmarPedido`, `listarPedidos`, `obtenerPedido`) llama a `/api/v1/tienda/pedidos`, que no existe en FoodSave. Solo lo alcanza `/tienda/pedido/<número>` (pedidos heredados del flujo anterior a Payme guardados en `localStorage`), porque el checkout real usa `payme-<id>`. Conviene retirarlo o redirigirlo.
+- **Siguiente paso:** abrir `http://localhost:3101/tienda` → canasta → «Iniciar sesión y confirmar» y entrar con una cuenta de **Usuarios de prueba**.
+- **Commit/PR:** guía modificada en local, sin commit. `tienda/.env` es configuración local y no se versiona.
+
+### 30-11-2026 America/Lima — Merma automática activada en la instalación habitual
+
+- **Autor y responsable:** Max Rojas, con Claude Code, por decisión expresa del usuario. Desperdicio/inventario de Leonardo Vera; infraestructura de Axel Cueva.
+- **Estado:** INTEGRADO en la instalación habitual. Es una operación de datos, no un cambio de código.
+- **Contexto:** todo el stock venía de la primera carga (dataset Bakery, fechas de 2022–2024) y la fecha operativa es la real (`reloj: ACTUAL`, 30-11-2026). Los 5 lotes de producto y los 9 de insumos estaban vencidos.
+- **Qué se hizo:** respaldo `C:\Users\Usuario\respaldos-foodsave\foodsave-pre-merma-20261130-025839.dump` (datos de 60 tablas, verificado con `pg_restore -l`). Se recrearon worker y beat sin la variable, así que `MERMA_AUTOMATICA` vuelve al valor por defecto 1, y se disparó `foodsave.registrar_merma_vencida` con `celery call` (mismo camino que beat).
+- **Resultado:** 14 registros `AUTOMATICA/VENCIMIENTO` (5 de producto con 58 unidades y 9 de insumo con 311 740 en unidades base), 14 movimientos `MERMA` y el aviso interno #1. El saldo de productos e insumos queda en 0. Una segunda ejecución no registra nada (idempotente). El `valor_estimado` es 0.00 porque no hay precios de venta configurados. No hubo envío externo: no existe `configuracion_notificacion` y `notificacion_externa` = 0.
+- **Consecuencia:** para operar (plan, caja, tienda) hay que registrar entradas de productos e insumos con fechas actuales. Un plan nuevo marcará todos los insumos como faltantes. Para volver al estado anterior: restaurar el dump.
+- **Commit/PR:** sin commit (operación de entorno).
+
+### 30-11-2026 America/Lima — URL pública alineada con el puerto web (ARQ-005)
+
+- **Autor y responsable:** Max Rojas, con Claude Code. Configuración común de Axel Cueva; enlace del proveedor de Leonardo Aguirre.
+- **Estado:** INTEGRADO en la instalación habitual.
+- **Qué cambió:** `PUBLIC_BASE_URL` tenía por defecto `:3100`, que venía de un override local no versionado, mientras la web versionada publica en `FOODSAVE_PUERTO_WEB` (3000). Los enlaces `/proveedor/pedido/{token}` apuntaban a un puerto sin servicio. Ahora [compose.yaml](../../../compose.yaml) usa `${PUBLIC_BASE_URL:-http://localhost:${FOODSAVE_PUERTO_WEB:-3000}}` en api y worker. [.env.example](../../../.env.example) lo deja vacío y explica el valor por defecto, y el respaldo de `operaciones/proveedores.py` pasa a `:3000`. Se corrigieron `datos_carga/README.md` y `tienda/README.md`, y `contrato-tienda.md` (el origen OAuth es el de la tienda, `:3101`). No se tocaron las referencias históricas fechadas (AGENTS.md 28-10, guion del 28-10, bitácoras).
+- **Pruebas:** `docker compose config` resuelve `:3000` por defecto, `:3200` con `.env.demo.example`, el valor explícito si se define y `:3100` si `FOODSAVE_PUERTO_WEB=3100`. En el contenedor desechable con SQLite, `test_operacion_integrada`, `test_recepcion_compras` y `test_aprobacion_envio_l03` dan 52 pasan y 4 omitidas. En vivo: api y worker con `PUBLIC_BASE_URL=http://localhost:3000`, `/salud` ok, web 200, `0027 (head)` y `registro_merma` = 0 (se mantuvo `MERMA_AUTOMATICA=0`).
+- **Commit/PR:** cambios locales, sin commit.
+
+### 30-11-2026 America/Lima — Instalación habitual reconstruida hasta HEAD (ARQ-002)
+
+- **Autor y responsable:** Max Rojas, con Claude Code, a pedido expreso del usuario. Infraestructura de Axel Cueva.
+- **Estado:** INTEGRADO en la instalación habitual (puertos 3000 y 8000).
+- **Qué cambió:** la instalación viva corría una imagen anterior a HEAD: base en `0024_comercio_tienda`, sin el módulo `simulacion`. Se reconstruyó con `MERMA_AUTOMATICA=0 docker compose up -d --build`. Ahora `alembic current` = `0027_simulacion_demo (head)`, `alembic check` sin diferencias, API `/salud` ok, frontend 200 y tareas beat/worker ejecutándose sin errores. La imagen incluye los cambios locales de ARQ-001, que siguen sin commit.
+- **Respaldo previo:** `pg_dump -Fc` en `C:\Users\Usuario\respaldos-foodsave\foodsave-pre-ARQ002-20261130-024342.dump` (datos de 56 tablas, verificado con `pg_restore -l`). Para volver: restaurar ese dump y reconstruir desde el commit `17fc60e`.
+- **Datos:** se conservan los 5 lotes de producto (58 unidades, todos vencidos), `registro_merma` = 0 y los usuarios intactos. La merma automática quedó desactivada temporalmente; luego se activó por decisión del usuario (ver la entrada «Merma automática activada»).
+- **No afectado:** la tienda (proyecto `maria-juanita-tienda`), los volúmenes `postgres_data`, `model_artifacts` y `telegram_secrets`, y `.env`.
+- **Commit/PR:** sin commit (operación de entorno).
+
+### 30-11-2026 America/Lima — Ventas de tienda fuera del historial del modelo (ARQ-001)
+
+- **Autor y responsable:** Max Rojas, con Claude Code. Frontera del bloque Tienda con Ventas (Edu Sanchez) y ML (Kevin Bohorquez); coordinación de Axel Cueva (A04).
+- **Estado:** LISTO_PARA_INTEGRAR (pendiente de revisión de Sanchez y Bohorquez).
+- **Qué cambió:** la auditoría de arquitectura (ARQ-001) encontró que `ventas/cierre.py` sumaba tickets `TIENDA` en `venta_diaria`, en contra de ADR-009 §5, `contrato-tienda.md` y AGENTS.md. Ahora `CANALES = ("PRESENCIAL",)`. Se retiró el 409 `RESERVAS_PENDIENTES`, porque una reserva de tienda ya no puede cambiar el cierre. Los tickets TIENDA siguen siendo operativos: stock, caja, excedentes, producción y merma no cambian.
+- **Archivos clave:** [cierre.py](../../../backend/app/modules/ventas/cierre.py), [test_cierre_dia.py](../../../backend/tests/integration/test_cierre_dia.py), [CierreDia.tsx](../../../frontend/src/features/ventas/CierreDia.tsx) (texto), nota en [contrato-caja-presencial.md](../../api/contrato-caja-presencial.md), [estado-desarrollo.md](../estado-desarrollo.md) y [flujos-implementados.md](../../automatizacion/flujos-implementados.md).
+- **Migración/configuración:** ninguna. Los cierres ya guardados que incluyeron unidades TIENDA no se reescriben solos: el cierre automático solo procesa el día anterior. Para corregir un día pasado hay que volver a cerrarlo a mano, lo que crea una revisión nueva y conserva la anterior.
+- **Pruebas:**
+  - Ejecutadas en un contenedor desechable con la imagen `savefood_automatizacion-api`, el código actual montado en solo lectura y SQLite en memoria (sin tocar la base viva).
+  - `pytest tests/unit tests/integration`: 335 pasan, 36 omitidas (requieren PostgreSQL) y 2 fallan.
+  - Las 2 que fallan (`test_planificacion_conciliada::test_propuesta_real_atomica_y_reentrega` y `test_preparacion_e03::test_catboost_real_y_evaluacion_sin_reimportar`) fallan igual en HEAD sin este cambio.
+  - **Corrección FUN-009 (30-11-2026):** la conclusión anterior era incorrecta. Ambas fallaban porque el repositorio se montó en solo lectura y CatBoost escribe `catboost_info/` en el directorio actual (`CatBoostError: Read-only file system`). Con una copia escribible pasan las dos, en HEAD y con este cambio. No es un defecto del código.
+  - Límite del entorno: la carpeta vacía y no versionada `backend/foodsave-ml` tapa a `foodsave-ml/` en `ml_runtime.preparar_ruta_ml`, así que hubo que montar la carpeta real encima.
+  - No se ejecutaron las pruebas con PostgreSQL ni `tsc`.
+- **Siguiente paso:** revisión de Sanchez y Bohorquez. Reconstruir la instalación viva (ARQ-002) solo con respaldo y autorización.
+- **Commit/PR:** cambios locales, sin commit.
 
 ### 21-10-2026 America/Lima — Logo de la tienda
 

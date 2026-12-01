@@ -24,11 +24,21 @@ const URL_API = (process.env.NEXT_PUBLIC_TIENDA_API_URL ?? "http://localhost:800
 const CLAVE = "foodsave-payme-pruebas-v1";
 const BORRADOR = "foodsave-payme-checkout-borrador";
 
-async function api<T>(ruta: string, opciones: { metodo?: string; cuerpo?: unknown; clave?: string; signal?: AbortSignal } = {}): Promise<T> {
+/** FUN-006: token de la sesión de Google guardada por el contexto; el modo simulado no se envía. */
+function tokenCliente(): string | null {
+  try {
+    const sesion = JSON.parse(localStorage.getItem("foodsave-tienda-sesion") ?? "null") as { token?: string } | null;
+    return sesion?.token && !sesion.token.startsWith("ejemplo-") ? sesion.token : null;
+  } catch { return null; }
+}
+
+async function api<T>(ruta: string, opciones: { metodo?: string; cuerpo?: unknown; clave?: string; signal?: AbortSignal; cliente?: boolean } = {}): Promise<T> {
+  const cliente = opciones.cliente ? tokenCliente() : null;
   const respuesta = await fetch(`${URL_API}/api/v1/pagos${ruta}`, {
     method: opciones.metodo ?? "GET", cache: "no-store", signal: opciones.signal,
     headers: { ...(opciones.cuerpo ? { "Content-Type": "application/json" } : {}),
-      ...(opciones.clave ? { Authorization: `Bearer ${opciones.clave}` } : {}) },
+      ...(opciones.clave ? { Authorization: `Bearer ${opciones.clave}` } : {}),
+      ...(cliente ? { "X-Sesion-Cliente": cliente } : {}) },
     body: opciones.cuerpo ? JSON.stringify(opciones.cuerpo) : undefined,
   });
   const datos = await respuesta.json().catch(() => null);
@@ -74,14 +84,14 @@ export async function recuperarPagoPendiente(): Promise<PagoPayme | null> {
 export async function reabrirPayme(metodo: MetodoPayme): Promise<Checkout> {
   const b = leerBorrador();
   if (!b?.cuerpo) throw new Error("Consulta esta operación desde Mis compras y pagos antes de iniciar otra.");
-  const checkout = await api<Checkout>("", { metodo: "POST", cuerpo: { ...b.cuerpo, metodo, clave_checkout: b.clave } });
+  const checkout = await api<Checkout>("", { metodo: "POST", cuerpo: { ...b.cuerpo, metodo, clave_checkout: b.clave }, cliente: true });
   recordarPago(checkout.pago, b.clave); return checkout;
 }
 
 export async function iniciarPayme(metodo: MetodoPayme, lineas: LineaCarrito[], comprador: CompradorPayme, entrega: DatosEntrega, cotizacion?: Cotizacion | null): Promise<Checkout> {
   const cuerpo = { lineas, comprador, entrega: { ...entrega, celular: entrega.celular.replace(/\s/g, "") },
     ...(cotizacion?.origen ? { origen_catalogo: cotizacion.origen } : {}),
-    ...(cotizacion?.huella ? { cotizacion_hash: cotizacion.huella, total_revisado: cotizacion.total } : {}) };
+    ...(cotizacion?.huella && cotizacion.total !== null ? { cotizacion_hash: cotizacion.huella, total_revisado: cotizacion.total } : {}) };
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(cuerpo)));
   const huella = Array.from(new Uint8Array(digest), v => v.toString(16).padStart(2, "0")).join("");
   const previo = leerBorrador();
@@ -94,7 +104,7 @@ export async function iniciarPayme(metodo: MetodoPayme, lineas: LineaCarrito[], 
   const clave = previo?.huella === huella ? previo.clave : crypto.randomUUID();
   // Guardar antes de la petición: un timeout no debe crear otra operación al reabrir.
   localStorage.setItem(BORRADOR, JSON.stringify({ huella, metodo, clave, cuerpo }));
-  const checkout = await api<Checkout>("", { metodo: "POST", cuerpo: { ...cuerpo, metodo, clave_checkout: clave } });
+  const checkout = await api<Checkout>("", { metodo: "POST", cuerpo: { ...cuerpo, metodo, clave_checkout: clave }, cliente: true });
   recordarPago(checkout.pago, clave);
   return checkout;
 }
@@ -120,6 +130,12 @@ export async function verificarPagoPayme(id: string, transaction_id?: string): P
   });
   recordarPago(pago);
   return pago;
+}
+
+/** FUN-006: compras vinculadas a la cuenta de Google, visibles desde cualquier dispositivo. */
+export function comprasDeMiCuenta(signal?: AbortSignal): Promise<PagoPayme[]> | null {
+  if (!tokenCliente()) return null;
+  return api<PagoPayme[]>("/mios", { signal, cliente: true });
 }
 
 export function liberarBorradorPayme() { localStorage.removeItem(BORRADOR); }

@@ -189,3 +189,64 @@ def catalogo_para_ventas(sesion: Session, ids: list[int] | None = None, *, bloqu
         q = q.with_for_update().execution_options(populate_existing=True)
     return [{"id": p.id, "codigo": p.codigo, "nombre": p.nombre, "activo": p.activo}
             for p in sesion.scalars(q)]
+
+
+# --- Alta y edición manual (T01, auditoría FUN-003) ---------------------------------------
+# Los productos manuales no tienen SKU de archivo ni historial: entran con `demostrar=False`
+# (fuera de la planificación) hasta que exista pronóstico. Desactivar retira el producto de
+# caja, plan y tienda porque esos consumidores ya filtran `activo`.
+
+LARGO_MAXIMO = 160
+
+
+def _texto_producto(valor: str | None, campo: str) -> str:
+    texto = re.sub(r"\s+", " ", (valor or "").strip())
+    if not texto:
+        raise ErrorAPI(422, "DATO_INVALIDO", f"El {campo} es obligatorio.")
+    if len(texto) > LARGO_MAXIMO:
+        raise ErrorAPI(422, "DATO_INVALIDO", f"El {campo} admite hasta {LARGO_MAXIMO} caracteres.")
+    return texto
+
+
+def _vista_producto(producto: Producto) -> dict:
+    return {"id": producto.id, "codigo": producto.codigo, "nombre": producto.nombre,
+            "demostrar": producto.demostrar, "activo": producto.activo}
+
+
+def crear_producto(sesion: Session, codigo: str, nombre: str) -> dict:
+    """Alta manual. No confirma la sesión."""
+    from app.modules.inicializacion.servicio import hay_datos_cargados  # import diferido: evita ciclo
+
+    # La primera carga compara el catálogo completo; un alta previa la haría fallar con CATALOGO_DIFERENTE.
+    if not hay_datos_cargados(sesion):
+        raise ErrorAPI(409, "CARGA_INICIAL_PENDIENTE", "Completa primero la carga inicial del catálogo.")
+    codigo = _texto_producto(codigo, "código")
+    nombre = _texto_producto(nombre, "nombre")
+    if sesion.scalar(select(Producto.id).where(Producto.codigo == codigo)) is not None:
+        raise ErrorAPI(409, "CODIGO_DUPLICADO", f"Ya existe un producto con código {codigo!r}.")
+    producto = Producto(codigo=codigo, nombre=nombre, demostrar=False, activo=True)
+    sesion.add(producto)
+    sesion.flush()
+    return _vista_producto(producto)
+
+
+def actualizar_producto(sesion: Session, producto_id: int, *, nombre: str | None = None,
+                        activo: bool | None = None) -> dict:
+    """Cambia nombre y/o estado. El código es la identidad estable y no se edita."""
+    producto = sesion.scalar(select(Producto).where(Producto.id == producto_id).with_for_update())
+    if producto is None:
+        raise ErrorAPI(404, "PRODUCTO_NO_ENCONTRADO", "El producto no existe.")
+    if nombre is not None:
+        producto.nombre = _texto_producto(nombre, "nombre")
+    if activo is False and producto.activo:
+        from app.modules.inventario.modelos import LoteProducto
+        from app.modules.inventario.reservas import cantidades_reservadas
+
+        lotes = list(sesion.scalars(select(LoteProducto.id).where(LoteProducto.producto_id == producto_id)))
+        if any(cantidades_reservadas(sesion, lotes).values()):
+            raise ErrorAPI(409, "PRODUCTO_CON_RESERVAS",
+                           "Hay compras de la tienda en curso con este producto. Espera a que se paguen o venzan.")
+    if activo is not None:
+        producto.activo = activo
+    sesion.flush()
+    return _vista_producto(producto)

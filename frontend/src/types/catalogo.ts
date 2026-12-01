@@ -23,7 +23,7 @@ export type VentaDiaria = {
 export type RevisionVenta = {
   id: number;
   numero_revision: number;
-  unidades_vendidas: number;
+  unidades_vendidas: number | null;
   origen_cambio: string;
   motivo: string;
   usuario_id: number | null;

@@ -3,11 +3,23 @@ import type { CorreccionVenta, Producto, RevisionVenta, VentaDiaria } from "@/ty
 
 export function listarProductos(
   token: string,
-  opciones: { soloDemo?: boolean } = {},
+  opciones: { soloDemo?: boolean; soloPronosticables?: boolean } = {},
   signal?: AbortSignal,
 ): Promise<Producto[]> {
-  const consulta = opciones.soloDemo ? "?solo_demo=true" : "";
-  return solicitar<Producto[]>(`/productos${consulta}`, { token, signal });
+  const parametros = new URLSearchParams();
+  if (opciones.soloDemo) parametros.set("solo_demo", "true");
+  if (opciones.soloPronosticables) parametros.set("solo_pronosticables", "true");
+  const consulta = parametros.toString();
+  return solicitar<Producto[]>(`/productos${consulta ? `?${consulta}` : ""}`, { token, signal });
+}
+
+/** Alta manual (T01): sin mapeo de ventas para pronóstico. Solo administrador. */
+export function crearProducto(token: string, cuerpo: { codigo: string; nombre: string }): Promise<Producto> {
+  return solicitar<Producto>("/productos", { method: "POST", token, body: cuerpo });
+}
+
+export function cambiarProducto(token: string, id: number, cambios: { nombre?: string; activo?: boolean }): Promise<Producto> {
+  return solicitar<Producto>(`/productos/${id}`, { method: "PATCH", token, body: cambios });
 }
 
 export type FiltroVentas = {

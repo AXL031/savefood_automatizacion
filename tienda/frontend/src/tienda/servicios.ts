@@ -3,7 +3,10 @@
  *
  * Modo "ejemplo" (por defecto): datos locales que respetan el contrato y persisten en
  * localStorage del navegador, para revisar la interfaz sin backend.
- * Modo "api" (NEXT_PUBLIC_TIENDA_MODO=api): llama a /api/v1/tienda/* cuando T01–T04 existan.
+ * Modo "api" (NEXT_PUBLIC_TIENDA_MODO=api): catálogo, cotización y pago van a la API propia de la
+ * tienda (:8001); de FoodSave solo se usa la sesión de clientes (/api/v1/tienda/sesion*).
+ * Los pedidos con número (flujo previo a Payme) solo existen en el localStorage del navegador;
+ * el checkout vigente usa referencias `payme-<id>` (ver payme.ts).
  */
 import { CATEGORIAS, COMERCIO, PRODUCTOS, PROMOCIONES, UMBRAL_ULTIMAS_UNIDADES } from "./datos-ejemplo";
 import { aCentimos, aplicarDescuento, deCentimos } from "./dinero";
@@ -140,13 +143,15 @@ export type LineaCotizada = {
   precio_unitario_base: string;
   unidades_con_promocion: number;
   precio_promocional: string | null;
-  subtotal: string;
+  subtotal: string | null;
   disponible: boolean;
   estado_stock: EstadoStock;
+  /** Máximo por pedido derivado SOLO del estado público (FUN-002): agotado 0, últimas unidades 1, disponible 6. */
+  cantidad_maxima?: number;
 };
-export type Cotizacion = { origen?: string; huella?: string; lineas: LineaCotizada[]; total: string; moneda: "PEN" };
+export type Cotizacion = { origen?: string; huella?: string; lineas: LineaCotizada[]; total: string | null; moneda: "PEN" };
 
-function cotizarEnEstado(estado: EstadoEjemplo, lineas: LineaCarrito[]): Cotizacion {
+function cotizarEnEstado(estado: EstadoEjemplo, lineas: LineaCarrito[]) {
   const cotizadas = lineas.map((linea) => {
     const producto = PRODUCTOS.find((p) => p.id === linea.producto_id);
     if (!producto) throw new ErrorTienda("PRODUCTO_NO_PUBLICADO", "Uno de los productos ya no está a la venta.");
@@ -191,6 +196,16 @@ export async function iniciarSesionEjemplo(correo: string, nombre: string): Prom
 }
 
 /** Siempre usa la API real (T02), también cuando el catálogo está en modo ejemplo. */
+/** FUN-007: revoca el token del cliente en el servidor. Sin token real (modo simulado) no llama. */
+export async function cerrarSesionCliente(token: string): Promise<void> {
+  if (token.startsWith("ejemplo-")) return;
+  try {
+    await solicitar("/sesion/cerrar", { method: "POST", token, signal: AbortSignal.timeout(5000) });
+  } catch (fallo) {
+    if (!(fallo instanceof ErrorTienda && fallo.codigo === "SESION_CERRADA")) throw fallo;
+  }
+}
+
 export async function iniciarSesionGoogle(idToken: string): Promise<{ token: string; cliente: ClienteTienda }> {
   return solicitar("/sesion/google", { method: "POST", body: { id_token: idToken } });
 }
@@ -208,7 +223,6 @@ export function validarEntrega(entrega: DatosEntrega): Record<keyof DatosEntrega
 }
 
 export async function confirmarPedido(entrada: ConfirmarPedidoEntrada, sesion: { token: string; cliente: ClienteTienda }): Promise<PedidoCliente> {
-  if (MODO_TIENDA === "api") return solicitar<PedidoCliente>("/pedidos", { method: "POST", body: entrada, token: sesion.token });
   await esperar(500);
   const estado = leerEstado();
   const huella = JSON.stringify([entrada.lineas, entrada.entrega, entrada.metodo_pago_simulado]);
@@ -258,12 +272,12 @@ function sinInternos({ cliente_id: _c, clave: _k, huella: _h, ...pedido }: Estad
 }
 
 export async function listarPedidos(sesion: { token: string; cliente: ClienteTienda }, signal?: AbortSignal): Promise<PedidoCliente[]> {
-  if (MODO_TIENDA === "api") return solicitar<PedidoCliente[]>("/pedidos", { token: sesion.token, signal });
+  void signal;
   return leerEstado().pedidos.filter((p) => p.cliente_id === sesion.cliente.id).map(sinInternos).reverse();
 }
 
 export async function obtenerPedido(id: number, sesion: { token: string; cliente: ClienteTienda }, signal?: AbortSignal): Promise<PedidoCliente> {
-  if (MODO_TIENDA === "api") return solicitar<PedidoCliente>(`/pedidos/${id}`, { token: sesion.token, signal });
+  void signal;
   const pedido = leerEstado().pedidos.find((p) => p.id === id && p.cliente_id === sesion.cliente.id);
   if (!pedido) throw new ErrorTienda("PEDIDO_NO_ENCONTRADO", "No encontramos ese pedido en tu cuenta.");
   return sinInternos(pedido);

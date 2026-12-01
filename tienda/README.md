@@ -18,7 +18,7 @@ docker compose up -d --build
 - Tienda: http://localhost:3101/tienda
 - Checkout: http://localhost:3101/tienda/carrito (agregar primero un producto).
 - API propia / OpenAPI: http://localhost:8001/docs
-- FoodSave sigue en http://localhost:3100; sus enlaces `/tienda/*` redirigen al proyecto.
+- FoodSave sigue en http://localhost:3000 (o `FOODSAVE_PUERTO_WEB`); sus enlaces `/tienda/*` redirigen al proyecto.
 
 Completar **únicamente en `tienda/.env`** con los valores de preproducción de Payme:
 

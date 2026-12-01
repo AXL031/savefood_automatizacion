@@ -57,7 +57,11 @@ async def _ciclo_vida(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="FoodSave API", version="0.1.0", lifespan=_ciclo_vida)
+# SEC-003: OpenAPI y /docs solo si API_DOCS_HABILITADA != "0" (activos en local; 0 en producción).
+_DOCS = os.getenv("API_DOCS_HABILITADA", "1") != "0"
+app = FastAPI(title="FoodSave API", version="0.1.0", lifespan=_ciclo_vida,
+              docs_url="/docs" if _DOCS else None, redoc_url="/redoc" if _DOCS else None,
+              openapi_url="/openapi.json" if _DOCS else None)
 
 configurar_errores(app)
 
@@ -71,14 +75,31 @@ async def proteger_enlace_proveedor(request, call_next):
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
     return response
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[os.getenv("FRONTEND_ORIGIN", "http://localhost:3000"),
-                   os.getenv("TIENDA_ORIGIN", "http://localhost:3101")],
-    allow_credentials=False,
-    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
-    allow_headers=["Authorization", "Content-Type"],
-)
+RUTAS_TIENDA = "/api/v1/tienda/"
+
+
+class CORSPorRuta:
+    """CORS por superficie: el Administrador en toda la API; la tienda solo en /api/v1/tienda/*.
+
+    El navegador de la tienda independiente solo consume la sesión de clientes
+    (ADR-010). El resto de la API rechaza ese origen. `tienda-admin` no
+    coincide porque el prefijo exige la barra.
+    """
+
+    def __init__(self, app):
+        comunes = dict(allow_credentials=False, allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
+                       allow_headers=["Authorization", "Content-Type"])
+        administrador = os.getenv("FRONTEND_ORIGIN", "http://localhost:3000")
+        self.general = CORSMiddleware(app, allow_origins=[administrador], **comunes)
+        self.tienda = CORSMiddleware(app, allow_origins=[administrador, os.getenv("TIENDA_ORIGIN", "http://localhost:3101")],
+                                     **comunes)
+
+    async def __call__(self, scope, receive, send):
+        destino = self.tienda if scope["type"] == "http" and scope["path"].startswith(RUTAS_TIENDA) else self.general
+        await destino(scope, receive, send)
+
+
+app.add_middleware(CORSPorRuta)
 
 app.include_router(autenticacion_router, prefix="/api/v1")
 app.include_router(usuarios_router, prefix="/api/v1")

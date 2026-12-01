@@ -18,6 +18,8 @@ class Usuario(Base):
     activo: Mapped[bool] = mapped_column(Boolean, default=True)
     creado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     actualizado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+    # FUN-007: tokens con `iat` anterior quedan revocados (cerrar sesión). Migración 0028.
+    sesiones_validas_desde: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 Index("uq_usuario_correo_normalizado", func.lower(Usuario.correo), unique=True)

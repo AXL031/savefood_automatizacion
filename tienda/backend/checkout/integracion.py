@@ -47,6 +47,28 @@ def foodsave(ruta,metodo='GET',cuerpo=None):
     return datos['datos']
 
 
+def cliente_de_sesion(token: str) -> str | None:
+    """FUN-006: valida el token del cliente con FoodSave (solo HTTP). None si no hay sesión válida.
+
+    Nunca bloquea la compra: ante error o token inválido el pago sigue como invitado.
+    """
+    token = (token or '').strip()
+    base = os.getenv('FOODSAVE_API_INTERNA_URL', '').rstrip('/')
+    if not token or len(token) > 4096 or token.startswith('ejemplo-') or not base.startswith(('http://', 'https://')):
+        return None
+    try:
+        with httpx.Client(timeout=5, follow_redirects=False) as cliente:
+            r = cliente.get(base + '/api/v1/tienda/sesion/vinculo', headers={'Authorization': 'Bearer ' + token})
+        if r.status_code != 200 or len(r.content) > 10_000:
+            return None
+        vinculo = (r.json().get('datos') or {}).get('vinculo')
+        if isinstance(vinculo, str) and len(vinculo) == 64 and all(c in '0123456789abcdef' for c in vinculo):
+            return vinculo
+        return None
+    except (httpx.RequestError, ValueError, AttributeError):
+        return None
+
+
 def autorizar_publicacion(authorization:str=Header(default='')):
     esperado=os.getenv('FOODSAVE_PUBLICACION_TOKEN','')
     if len(esperado)<32:raise ErrorAPI(503,'PUBLICACION_NO_CONFIGURADA','La recepción del catálogo no está configurada.')
@@ -124,7 +146,8 @@ def cotizar_comercio(s,datos):
     if datos.origen_catalogo!=publicado['origen']:
         raise ErrorAPI(409,'CATALOGO_CAMBIO','El catálogo cambió de origen. Vuelve a seleccionar los productos.')
     s.commit()
-    return foodsave('/cotizar','POST',{'origen':publicado['origen'],'lineas':[l.model_dump() for l in datos.lineas]})
+    from .pagos import aplicar_tope_publico  # FUN-002: el navegador solo ve disponibilidad derivada del estado.
+    return aplicar_tope_publico(foodsave('/cotizar','POST',{'origen':publicado['origen'],'lineas':[l.model_dump() for l in datos.lineas]}))
 
 
 def preparar_vinculo(s,pago,cotizacion):

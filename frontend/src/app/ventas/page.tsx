@@ -40,7 +40,7 @@ function PanelRevisiones({ token, venta }: { token: string; venta: VentaDiaria }
       {revisiones.map((revision) => (
         <li key={revision.id}>
           <div>
-            <strong>Revisión {revision.numero_revision}: {revision.unidades_vendidas} unidades</strong>
+            <strong>Revisión {revision.numero_revision}: {revision.unidades_vendidas === null ? "Sin observación" : `${revision.unidades_vendidas} unidades`}</strong>
             <span className="badge badge-neutral">{revision.origen_cambio}</span>
           </div>
           <small>{revision.motivo} · {formatearFechaHora(revision.creado_en)}</small>

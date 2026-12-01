@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useTienda } from "../contexto";
-import { DATOS_COMERCIO } from "../servicios";
+import { DATOS_COMERCIO, cerrarSesionCliente } from "../servicios";
 import { Icono, IconoArchivo } from "./Iconos";
 import { LogoTienda } from "./LogoTienda";
 
@@ -32,6 +32,8 @@ export function Encabezado() {
   const { unidadesCarrito, sesion, guardarSesion, abrirLogin } = useTienda();
   const [busqueda, setBusqueda] = useState("");
   const [menuCuenta, setMenuCuenta] = useState(false);
+  const [cerrando, setCerrando] = useState(false);
+  const [avisoCierre, setAvisoCierre] = useState("");
   const cuenta = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -42,6 +44,21 @@ export function Encabezado() {
     document.addEventListener("keydown", escape);
     return () => { document.removeEventListener("mousedown", cerrar); document.removeEventListener("keydown", escape); };
   }, [menuCuenta]);
+
+  async function cerrarSesion() {
+    if (!sesion || cerrando) return;
+    setCerrando(true);
+    setAvisoCierre("");
+    try {
+      await cerrarSesionCliente(sesion.token);
+    } catch {
+      setAvisoCierre("La sesión se cerró en este navegador. El servidor no confirmó el cierre en otros dispositivos.");
+    } finally {
+      guardarSesion(null);
+      setMenuCuenta(false);
+      setCerrando(false);
+    }
+  }
 
   return (
     <header className="t-encabezado">
@@ -72,12 +89,13 @@ export function Encabezado() {
               <div className="t-menu-cuenta" role="menu">
                 <p><strong>{sesion.cliente.nombre}</strong><span>{sesion.cliente.correo}</span></p>
                 <Link role="menuitem" href="/tienda/pedidos" onClick={() => setMenuCuenta(false)}><Icono nombre="bolsa" />Mis compras y pagos</Link>
-                <button role="menuitem" type="button" onClick={() => { guardarSesion(null); setMenuCuenta(false); }}><Icono nombre="salir" />Cerrar sesión</button>
+                <button role="menuitem" type="button" disabled={cerrando} onClick={() => void cerrarSesion()}><Icono nombre="salir" />{cerrando ? "Cerrando sesión…" : "Cerrar sesión"}</button>
               </div>
             ) : null}
           </div>
         </div>
       </div>
+      {avisoCierre && <p className="t-error t-contenedor" role="alert">{avisoCierre}</p>}
     </header>
   );
 }

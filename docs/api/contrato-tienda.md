@@ -32,6 +32,7 @@
 |---|---|---|
 | `POST /api/v1/tienda/sesion/google` | Público | Recibe `{"id_token"}` de Google Identity Services. Verifica firma, `aud = GOOGLE_CLIENT_ID`, emisor, expiración y `email_verified`. Crea o actualiza el cliente por `google_sub`. Devuelve `{"token", "cliente": {id, correo, nombre}}`. |
 | `GET /api/v1/tienda/sesion` | Cliente | Datos del cliente actual. |
+| `POST /api/v1/tienda/sesion/cerrar` | Cliente | FUN-007: revoca en el servidor todos los tokens del cliente (`cliente.sesiones_validas_desde`, migración 0028). Desde ese momento devuelven `401 SESION_CERRADA`. |
 
 - El token de cliente es un JWT propio con `aud = "tienda"`, `sub = cliente_id` y expiración de 8 horas. Las rutas `/tienda/*` protegidas solo aceptan esa audiencia; las rutas administrativas lo rechazan con `401`.
 - Se acepta cualquier cuenta de Google con correo verificado (Gmail o Workspace). Un cliente desactivado por un administrador recibe `403 CLIENTE_INACTIVO`.
@@ -269,5 +270,5 @@ Implementada en `frontend/src/app/tienda/` (rutas) y `frontend/src/tienda/` (tip
 ## Pendiente antes de implementar
 
 1. Revisión de este contrato por Vera (Inventario y Promociones) y Edu (Productos); Axel por el token de cliente y las variables nuevas.
-2. Registrar el cliente OAuth de Google con el origen `http://localhost:3100` y documentar la configuración sin publicar valores secretos.
+2. Registrar el cliente OAuth de Google con el origen de la tienda `http://localhost:3101` y documentar la configuración sin publicar valores secretos.
 3. Carpetas `backend/app/modules/tienda/` y del frontend creadas con su guía. Falta T01, T03, T04 y T05 en el backend.

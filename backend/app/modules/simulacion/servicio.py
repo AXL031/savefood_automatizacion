@@ -128,6 +128,15 @@ def estado(s: Session) -> EstadoSimulacion:
 
 ADMIN_CORREO_DEFECTO = "admin@foodsave.pe"
 ADMIN_CLAVE_DEFECTO = "FoodSaveDemo2026!"
+HOSTS_LOCALES = {"localhost", "127.0.0.1", "::1"}
+
+
+def _web_local() -> bool:
+    """La clave pública solo se admite si la web se publica en el propio equipo (ARQ-008)."""
+    from urllib.parse import urlparse
+
+    base = os.getenv("PUBLIC_BASE_URL") or os.getenv("FRONTEND_ORIGIN") or "http://localhost"
+    return (urlparse(base).hostname or "").lower() in HOSTS_LOCALES
 
 
 def administrador_demo(s: Session) -> bool:
@@ -144,6 +153,10 @@ def administrador_demo(s: Session) -> bool:
     correo = (os.getenv("SIMULACION_ADMIN_CORREO") or ADMIN_CORREO_DEFECTO).strip().lower()
     clave = os.getenv("SIMULACION_ADMIN_CLAVE") or ADMIN_CLAVE_DEFECTO
     if not correo or len(clave) < 12:
+        return False
+    if clave == ADMIN_CLAVE_DEFECTO and not _web_local():
+        logging.getLogger("foodsave.simulacion").warning(
+            "Cuenta demo no creada: la clave por defecto es pública y la web no es local. Define SIMULACION_ADMIN_CLAVE.")
         return False
     if s.scalar(select(Usuario.id).where(func.lower(Usuario.correo) == correo)):
         return False
@@ -312,7 +325,7 @@ def asegurar_historial(s: Session, instante: datetime) -> dict:
         except ErrorAPI as exc:
             logger.info("No se pudo cerrar %s durante relleno: %s", dia, exc.codigo)
 
-    ultimo = s.scalar(select(func.max(VentaDiaria.fecha_local)))
+    ultimo = s.scalar(select(func.max(VentaDiaria.fecha_local)).where(VentaDiaria.unidades_vendidas.is_not(None)))
     if ultimo is None:
         return {"ultimo_dia_previo": None, "cerrados_con_tickets": cerrados, "simulados": [], "hasta": None}
 
@@ -337,7 +350,7 @@ def asegurar_historial(s: Session, instante: datetime) -> dict:
     base_filas = s.execute(
         select(VentaDiaria.producto_id, VentaDiaria.fecha_local, VentaDiaria.unidades_vendidas).where(
             VentaDiaria.producto_id.in_(productos),
-            VentaDiaria.fecha_local.between(inicio_ref, ultimo),
+            VentaDiaria.fecha_local.between(inicio_ref, ultimo), VentaDiaria.unidades_vendidas.is_not(None),
         )
     ).all()
 
@@ -777,7 +790,7 @@ def resumen(s: Session, instante: datetime | None = None) -> dict:
     plan_hoy_id = s.scalar(
         select(PlanProduccion.id).where(PlanProduccion.fecha_objetivo == hoy).order_by(PlanProduccion.id.desc()).limit(1)
     )
-    historial_hasta = s.scalar(select(func.max(VentaDiaria.fecha_local)))
+    historial_hasta = s.scalar(select(func.max(VentaDiaria.fecha_local)).where(VentaDiaria.unidades_vendidas.is_not(None)))
 
     datos = est.datos or {}
     return {

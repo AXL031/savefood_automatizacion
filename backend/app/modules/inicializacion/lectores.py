@@ -118,6 +118,27 @@ def _armar_hoja(
     return Hoja(nombre=nombre, archivo=archivo, encabezados=esperados, filas=tuple(filas))
 
 
+# FUN-005: el límite de bytes es del archivo COMPRIMIDO (XLSX); estos topes acotan lo que se expande en memoria.
+MAX_FILAS_POR_HOJA = 1_000_000
+MAX_COLUMNAS = 64
+
+
+def _filas_acotadas(iterador, archivo: str) -> list[tuple[int, list[object]]]:
+    filas: list[tuple[int, list[object]]] = []
+    for indice, celdas in enumerate(iterador, start=2):
+        if indice - 1 > MAX_FILAS_POR_HOJA:
+            raise ErrorAPI(413, "ARCHIVO_DEMASIADO_GRANDE",
+                           f"{archivo} supera {MAX_FILAS_POR_HOJA} filas. Divide la entrega.")
+        filas.append((indice, list(celdas[:MAX_COLUMNAS])))
+    return filas
+
+
+def _encabezados_acotados(celdas, archivo: str) -> list:
+    if len(celdas) > MAX_COLUMNAS and any(c not in (None, "") for c in list(celdas)[MAX_COLUMNAS:]):
+        raise ErrorAPI(413, "ARCHIVO_DEMASIADO_GRANDE", f"{archivo} tiene más de {MAX_COLUMNAS} columnas.")
+    return list(celdas)[:MAX_COLUMNAS]
+
+
 def leer_csv(nombre_hoja: str, archivo: str, contenido: bytes) -> Hoja:
     try:
         texto = contenido.decode("utf-8-sig")
@@ -125,11 +146,10 @@ def leer_csv(nombre_hoja: str, archivo: str, contenido: bytes) -> Hoja:
         raise ErrorAPI(422, "ARCHIVO_ILEGIBLE", f"{archivo} no está en UTF-8.") from None
     lector = csv.reader(io.StringIO(texto))
     try:
-        encabezados = next(lector)
+        encabezados = _encabezados_acotados(next(lector), archivo)
     except StopIteration:
         raise ErrorAPI(422, "ARCHIVO_VACIO", f"{archivo} no tiene encabezados.") from None
-    filas = [(indice, list(celdas)) for indice, celdas in enumerate(lector, start=2)]
-    return _armar_hoja(nombre_hoja, archivo, encabezados, filas)
+    return _armar_hoja(nombre_hoja, archivo, encabezados, _filas_acotadas(lector, archivo))
 
 
 def leer_libro_xlsx(archivo: str, contenido: bytes, hojas: tuple[str, ...]) -> dict[str, Hoja]:
@@ -159,12 +179,12 @@ def leer_libro_xlsx(archivo: str, contenido: bytes, hojas: tuple[str, ...]) -> d
         for hoja in hojas:
             iterador = libro[disponibles[hoja]].iter_rows(values_only=True)
             try:
-                encabezados = [_texto(celda) for celda in next(iterador)]
+                encabezados = [_texto(celda) for celda in _encabezados_acotados(next(iterador), f"{archivo}#{hoja}")]
             except StopIteration:
                 raise ErrorAPI(
                     422, "ARCHIVO_VACIO", f"La hoja {hoja} de {archivo} está vacía."
                 ) from None
-            filas = [(indice, list(celdas)) for indice, celdas in enumerate(iterador, start=2)]
+            filas = _filas_acotadas(iterador, f"{archivo}#{hoja}")
             resultado[hoja] = _armar_hoja(hoja, f"{archivo}#{hoja}", encabezados, filas)
         return resultado
     finally:

@@ -8,7 +8,7 @@ from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from sqlalchemy import func, insert, select
+from sqlalchemy import func, insert, select, update
 from sqlalchemy.orm import Session
 
 from app.core.errores import ErrorAPI
@@ -146,11 +146,13 @@ def registrar_ventas_diarias(
 
     ids = {producto_id for producto_id, _ in diarios}
     fechas = [fecha for _, fecha in diarios]
-    existentes = dict(((producto_id, fecha), unidades) for producto_id, fecha, unidades in sesion.execute(
-        select(VentaDiaria.producto_id, VentaDiaria.fecha_local, VentaDiaria.unidades_vendidas).where(
-        VentaDiaria.producto_id.in_(ids),
-        VentaDiaria.fecha_local.between(min(fechas), max(fechas)),
-    ).with_for_update()))
+    filas_previas = sesion.execute(select(
+        VentaDiaria.id, VentaDiaria.producto_id, VentaDiaria.fecha_local,
+        VentaDiaria.unidades_vendidas, VentaDiaria.revision_actual,
+    ).where(VentaDiaria.producto_id.in_(ids), VentaDiaria.fecha_local.between(min(fechas), max(fechas)))
+     .with_for_update()).all()
+    existentes = {(v.producto_id, v.fecha_local): v.unidades_vendidas
+                  for v in filas_previas if v.unidades_vendidas is not None}
     if existentes and not reutilizar_identicas:
         raise ErrorAPI(409, "VENTA_DUPLICADA", "Ya existen ventas en el periodo de esta importación.")
     if reutilizar_identicas and any(diarios.get(par) != unidades for par, unidades in existentes.items()):
@@ -162,6 +164,20 @@ def registrar_ventas_diarias(
     )
     sesion.add(registro)
     sesion.flush()
+    completadas = 0
+    for venta in filas_previas:
+        par = (venta.producto_id, venta.fecha_local)
+        if venta.unidades_vendidas is not None or par not in diarios:
+            continue
+        numero = venta.revision_actual + 1
+        sesion.execute(update(VentaDiaria).where(VentaDiaria.id == venta.id).values(
+            revision_actual=numero, unidades_vendidas=diarios[par], actualizado_en=datetime.now(timezone.utc),
+        ))
+        sesion.add(RevisionVenta(venta_id=venta.id, numero_revision=numero,
+                                 unidades_vendidas=diarios[par], origen_cambio="IMPORTACION",
+                                 motivo=motivo, importacion_id=registro.id))
+        existentes[par] = diarios[par]
+        completadas += 1
     items = sorted(((par, unidades) for par, unidades in diarios.items() if par not in existentes),
                    key=lambda item: (item[0][1], item[0][0]))
     for offset in range(0, len(items), 1000):
@@ -178,7 +194,7 @@ def registrar_ventas_diarias(
             for venta_id, unidades in ventas
         ]
         sesion.execute(insert(RevisionVenta), revisiones)
-    return ResultadoImportacion(registro.id, filas_aceptadas, 0, len(items))
+    return ResultadoImportacion(registro.id, filas_aceptadas, 0, len(items) + completadas)
 
 
 def leer_historial(sesion: Session, producto_ids: list[int], inicio: date, fin_exclusivo: date) -> list[VentaHistorica]:
@@ -191,7 +207,7 @@ def leer_historial(sesion: Session, producto_ids: list[int], inicio: date, fin_e
         .join(SkuProducto, SkuProducto.producto_id == VentaDiaria.producto_id)
         .join(RevisionVenta, (RevisionVenta.venta_id == VentaDiaria.id) &
               (RevisionVenta.numero_revision == VentaDiaria.revision_actual))
-        .where(VentaDiaria.producto_id.in_(producto_ids),
+        .where(VentaDiaria.producto_id.in_(producto_ids), VentaDiaria.unidades_vendidas.is_not(None),
                VentaDiaria.fecha_local >= inicio, VentaDiaria.fecha_local < fin_exclusivo,
                SkuProducto.origen == ORIGEN_BAKERY)
         .order_by(VentaDiaria.fecha_local, VentaDiaria.producto_id)
@@ -208,7 +224,8 @@ def leer_revisiones(sesion: Session, revision_ids: list[int]) -> list[VentaHisto
                RevisionVenta.unidades_vendidas, RevisionVenta.id)
         .join(RevisionVenta, RevisionVenta.venta_id == VentaDiaria.id)
         .join(SkuProducto, SkuProducto.producto_id == VentaDiaria.producto_id)
-        .where(RevisionVenta.id.in_(revision_ids), SkuProducto.origen == ORIGEN_BAKERY)
+        .where(RevisionVenta.id.in_(revision_ids), SkuProducto.origen == ORIGEN_BAKERY,
+               RevisionVenta.unidades_vendidas.is_not(None))
         .order_by(RevisionVenta.id)
     )
     return [VentaHistorica(*fila) for fila in filas]
@@ -219,17 +236,18 @@ def limites_historial(sesion: Session, producto_ids: list[int]) -> tuple[date | 
     if not producto_ids:
         return None, None
     return sesion.execute(select(func.min(VentaDiaria.fecha_local), func.max(VentaDiaria.fecha_local))
-                          .where(VentaDiaria.producto_id.in_(producto_ids))).one()
+                          .where(VentaDiaria.producto_id.in_(producto_ids), VentaDiaria.unidades_vendidas.is_not(None))).one()
 
 
 def periodo_ventas(sesion: Session) -> tuple[date | None, date | None]:
     """Límites de todo el historial conocido, incluyendo productos inactivos."""
-    return sesion.execute(select(func.min(VentaDiaria.fecha_local), func.max(VentaDiaria.fecha_local))).one()
+    return sesion.execute(select(func.min(VentaDiaria.fecha_local), func.max(VentaDiaria.fecha_local))
+                          .where(VentaDiaria.unidades_vendidas.is_not(None))).one()
 
 
 def resumen_ventas(sesion: Session, desde: date, hasta: date) -> dict:
     """Agrega revisiones actuales del período completo; no rellena ausencias."""
-    filtro = (VentaDiaria.fecha_local >= desde, VentaDiaria.fecha_local <= hasta)
+    filtro = (VentaDiaria.unidades_vendidas.is_not(None), VentaDiaria.fecha_local >= desde, VentaDiaria.fecha_local <= hasta)
     dias = sesion.execute(select(VentaDiaria.fecha_local,
         func.sum(VentaDiaria.unidades_vendidas), func.count(VentaDiaria.id))
         .where(*filtro).group_by(VentaDiaria.fecha_local).order_by(VentaDiaria.fecha_local)).all()

@@ -122,6 +122,8 @@ def entrenar_y_exportar(
         early_stopping_rounds=50,
         verbose=100,
         random_seed=42,
+        # FUN-008: no escribir catboost_info/ en el directorio actual (falla en solo lectura y ensucia copias).
+        allow_writing_files=False,
     )
     modelo.fit(pool_train, eval_set=eval_set, use_best_model=(eval_set is not None))
 

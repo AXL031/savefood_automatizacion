@@ -7,10 +7,10 @@ from sqlalchemy.orm import Session
 from .base_datos import obtener_sesion
 from .errores import ErrorAPI
 from .esquemas_pagos import CotizarPago, CrearPago, VerificarPago
-from .modelos import PagoTiendaPrueba
+from .modelos import IdentidadPago, PagoTiendaPrueba
 from .payme_cliente import configuracion, obtener_cliente_payme, verificar_firma, METODOS, SDK_JS, SDK_CSS
 from .pagos import aplicar_resultado, cotizar, crear_pago, obtener_pago, payload_flex, vista_pago
-from . import integracion
+from . import integracion, limites
 
 router = APIRouter(prefix="/pagos", tags=["payme-pruebas"])
 
@@ -25,7 +25,7 @@ def estado_configuracion():
     return {"datos": {"ambiente": "pruebas", "configurado": bool(config.listo), "metodos": list(METODOS)}}
 
 
-@router.post("/cotizar")
+@router.post("/cotizar", dependencies=[Depends(limites.limite_cotizar)])
 def cotizacion(datos: CotizarPago, sesion: Session = Depends(obtener_sesion)):
     if integracion.modo()=='api':return {'datos':integracion.cotizar_comercio(sesion,datos)}
     c=cotizar(datos)
@@ -35,20 +35,27 @@ def cotizacion(datos: CotizarPago, sesion: Session = Depends(obtener_sesion)):
     return {'datos':{**c,'origen':origen}}
 
 
-@router.post("")
-def checkout(datos: CrearPago, sesion: Session = Depends(obtener_sesion), cliente=Depends(obtener_cliente_payme)):
+@router.post("", dependencies=[Depends(limites.limite_pagos)])
+def checkout(datos: CrearPago, sesion: Session = Depends(obtener_sesion), cliente=Depends(obtener_cliente_payme),
+             x_sesion_cliente: str = Header(default="")):
     cliente.config.exigir()
+    if sum(l.cantidad for l in datos.lineas) > limites.maximo_unidades_por_pedido():  # SEC-001
+        raise ErrorAPI(422, 'PEDIDO_DEMASIADO_GRANDE',
+                       f'Un pedido en línea admite hasta {limites.maximo_unidades_por_pedido()} unidades en total.')
+    # FUN-006: con sesión de Google válida (verificada por HTTP con FoodSave, fuera de transacción)
+    # el pago queda vinculado al cliente; sin ella sigue siendo de comprador invitado.
+    vinculo = integracion.cliente_de_sesion(x_sesion_cliente) if x_sesion_cliente else None
     import hashlib
     existente=sesion.scalar(select(PagoTiendaPrueba).where(
         PagoTiendaPrueba.clave_hash==hashlib.sha256(str(datos.clave_checkout).encode()).hexdigest()))
     sesion.commit()
     comercial=integracion.cotizar_comercio(sesion,datos) if existente is None and integracion.modo()=='api' else None
     try:
-        pago = crear_pago(sesion, datos, cliente.config,comercial)
+        pago = crear_pago(sesion, datos, cliente.config, comercial, vinculo=vinculo)
         sesion.commit()  # Reserva durable antes de token/nonce; todavía no se cobra.
     except IntegrityError:
         sesion.rollback()
-        pago = crear_pago(sesion, datos, cliente.config,comercial)
+        pago = crear_pago(sesion, datos, cliente.config, comercial, vinculo=vinculo)
         sesion.commit()
     vista = vista_pago(sesion, pago)
     if vista["pagado"]:
@@ -90,6 +97,18 @@ async def notificaciones(request: Request, signature: str = Header(default=""), 
     sesion.commit()
     integracion.sincronizar_pago(sesion,id_)
     return {"datos": {"recibido": True, "aplicado": True}}
+
+
+@router.get('/mios')
+def mios(x_sesion_cliente: str = Header(default=""), sesion: Session = Depends(obtener_sesion)):
+    """FUN-006: pagos vinculados al cliente autenticado, desde cualquier dispositivo (los 50 más recientes)."""
+    vinculo = integracion.cliente_de_sesion(x_sesion_cliente)
+    if not vinculo:
+        raise ErrorAPI(401, 'SESION_CLIENTE_REQUERIDA', 'Inicia sesión con Google para ver las compras de tu cuenta.')
+    pagos = sesion.scalars(select(PagoTiendaPrueba).join(IdentidadPago, IdentidadPago.pago_id == PagoTiendaPrueba.id)
+                           .where(IdentidadPago.vinculo == vinculo)
+                           .order_by(PagoTiendaPrueba.creado_en.desc()).limit(50)).all()
+    return {'datos': [vista_pago(sesion, p) for p in pagos]}
 
 
 @router.get('/recuperar')

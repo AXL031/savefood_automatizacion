@@ -1,5 +1,9 @@
 # Guía de desarrollo — Herramientas de desarrollo y verificación
 
+30-11-2026 · Auditoría, Parte 3:
+- **`respaldar.py` (OPS-004):** `pg_dump` de FoodSave y copia en caliente de la SQLite de la tienda (API `backup`), con verificación (`pg_restore -l`, `integrity_check`). `--probar-restauracion` restaura en un PostgreSQL temporal y compara los conteos por tabla. El destino por defecto es `~/respaldos-foodsave` y nunca dentro del repositorio. No borra respaldos anteriores. Los respaldos contienen datos personales: tratarlos como sensibles.
+- **`e2e-tienda.py` (QA-004, plan 3.6):** integración real FoodSave ↔ tienda en una red Docker aislada y desechable, con datos sintéticos y Payme falso. Verifica publicación, compra, ticket `TIENDA`, salida de stock, idempotencia y los escenarios INT-001 a INT-010. Los guiones están en [e2e_tienda](e2e_tienda/GUIA_DESARROLLO.md). Lo ejecuta el job `e2e-integracion-tienda` del CI.
+
 04-11-2026 · `verificar-notificaciones.cjs`: página real con ProtectedShell/transporte simulados. Comprueba etiqueta textarea asociada, restricciones5–1000, cancelación sin PATCH, reapertura limpia, payload de resolución conservado y exclusión de Operador. No toca avisos reales ni envía mensajes. Complementar con QA del CSS en navegador sobre campos nativos, recepción, conciliación, checkbox/rango y paginación compacta.
 
 04-11-2026 · `verificar-ingredientes-plan.cjs`: React/jsdom real del explorador M04, snapshots ficticios y fetch prohibido. Comprueba búsqueda sin tildes, filtros de faltantes/stock desconocido, panel único y foco, receta/versiones/nombre de producto, alternancia aportes/lotes, incluidos/excluidos, null conservado y ausencia de mutación. No escribe en la instalación ni sustituye la QA visual.

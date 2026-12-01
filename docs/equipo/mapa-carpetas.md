@@ -140,6 +140,7 @@ El arranque Windows de la raíz pertenece a A04: [iniciar-foodsave.cmd](../../in
 | `frontend/src/types` | Edu Sanchez | Compartida; coordinación | [Abrir](../../frontend/src/types/GUIA_DESARROLLO.md) |
 | `frontend/src/utils` | Edu Sanchez | Compartida; coordinación | [Abrir](../../frontend/src/utils/GUIA_DESARROLLO.md) |
 | `scripts` | Axel Cueva | Compartida; coordinación | [Abrir](../../scripts/GUIA_DESARROLLO.md) |
+| `scripts/e2e_tienda` | Max Rojas | Tienda; E2E de integración | [Abrir](../../scripts/e2e_tienda/GUIA_DESARROLLO.md) |
 ## Ampliación local · Gestión de usuarios
 
 - [frontend/src/app/usuarios](../../frontend/src/app/usuarios/GUIA_DESARROLLO.md): A01 de Axel, cuentas/roles/activación, API bajo autenticacion/usuarios.py.

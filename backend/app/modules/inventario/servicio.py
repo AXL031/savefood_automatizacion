@@ -562,6 +562,13 @@ def consultar_disponibilidad(
 # --- Consultas para pantallas y otros módulos -------------------------------------
 
 
+def contar_lotes_por_ingrediente(sesion: Session) -> dict[int, int]:
+    """Versión agrupada de `contar_lotes_de_ingrediente` para listados (QA-003: sin N+1)."""
+    filas = sesion.execute(select(LoteIngrediente.ingrediente_id, func.count(LoteIngrediente.id))
+                           .group_by(LoteIngrediente.ingrediente_id))
+    return {int(i): int(n) for i, n in filas}
+
+
 def contar_lotes_de_ingrediente(sesion: Session, ingrediente_id: int) -> int:
     return int(
         sesion.scalar(select(func.count(LoteIngrediente.id)).where(LoteIngrediente.ingrediente_id == ingrediente_id))

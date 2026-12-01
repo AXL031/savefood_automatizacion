@@ -135,6 +135,17 @@ def contar_lineas_de_ingrediente(sesion: Session, ingrediente_id: int) -> tuple[
     return int(total or 0), int(activas or 0)
 
 
+def contar_lineas_por_ingrediente(sesion: Session) -> dict[int, tuple[int, int]]:
+    """Versión agrupada de `contar_lineas_de_ingrediente` para listados (QA-003: sin N+1)."""
+    filas = sesion.execute(
+        select(RecetaIngrediente.ingrediente_id, func.count(RecetaIngrediente.id),
+               func.count(RecetaIngrediente.id).filter(Receta.activo.is_(True)))
+        .join(Receta, Receta.id == RecetaIngrediente.receta_id)
+        .group_by(RecetaIngrediente.ingrediente_id)
+    )
+    return {int(i): (int(t), int(a)) for i, t, a in filas}
+
+
 # --- Escritura -------------------------------------------------------------------
 
 

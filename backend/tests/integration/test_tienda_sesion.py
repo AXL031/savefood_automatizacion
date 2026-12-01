@@ -93,3 +93,52 @@ def test_cors_tienda_independiente(cliente):
     ajeno = cliente.options(RUTA + "/google", headers={
         "Origin": "https://ajeno.example", "Access-Control-Request-Method": "POST"})
     assert ajeno.status_code == 400
+
+
+@pytest.mark.parametrize("ruta", ["/api/v1/productos", "/api/v1/tienda-admin/productos",
+                                  "/api/v1/integracion-tienda/stock", "/api/v1/ventas/tickets"])
+def test_cors_tienda_limitado_a_sus_rutas(cliente, ruta):
+    """El origen de la tienda solo vale para /api/v1/tienda/*; el Administrador, en toda la API (ARQ-003)."""
+    tienda = cliente.options(ruta, headers={"Origin": "http://localhost:3101", "Access-Control-Request-Method": "GET"})
+    assert tienda.status_code == 400 and "access-control-allow-origin" not in tienda.headers
+    simple = cliente.get(ruta, headers={"Origin": "http://localhost:3101"})
+    assert "access-control-allow-origin" not in simple.headers
+    admin = cliente.options(ruta, headers={"Origin": "http://localhost:3000", "Access-Control-Request-Method": "GET",
+                                           "Access-Control-Request-Headers": "authorization"})
+    assert admin.status_code == 200 and admin.headers["access-control-allow-origin"] == "http://localhost:3000"
+
+
+def test_limite_de_inicios_de_sesion_google(cliente, monkeypatch):
+    """SEC-001: la ruta pública de sesión está limitada por IP."""
+    from app.core import limites
+    limites.reiniciar()
+    monkeypatch.setenv("TIENDA_LIMITE_SESION_POR_MINUTO", "2")
+    con_claims(cliente, claims())
+    try:
+        estados = [cliente.post(f"{RUTA}/google", json={"id_token": TOKEN_FALSO}).status_code for _ in range(3)]
+        assert estados == [200, 200, 429]
+    finally:
+        cliente.app.dependency_overrides.pop(obtener_verificador, None)
+        limites.reiniciar()
+
+
+def test_vinculo_google_no_depende_del_id_local(cliente):
+    from contextlib import contextmanager
+    from app.core.base_datos import obtener_sesion
+    from app.modules.tienda.modelos import ClienteTienda
+
+    con_claims(cliente, claims())
+    try:
+        primero = cliente.post(f"{RUTA}/google", json={"id_token": TOKEN_FALSO}).json()["datos"]
+        ruta = f"{RUTA}/vinculo"
+        vinculo = cliente.get(ruta, headers=cabecera(primero["token"])).json()["datos"]["vinculo"]
+        with contextmanager(cliente.app.dependency_overrides[obtener_sesion])() as s:
+            titular = s.get(ClienteTienda, primero["cliente"]["id"])
+            titular.google_sub = "otra-cuenta-tras-restauracion"
+            s.commit()
+        assert cliente.get(ruta, headers=cabecera(primero["token"])).status_code == 401
+        segundo = cliente.post(f"{RUTA}/google", json={"id_token": TOKEN_FALSO}).json()["datos"]
+        assert segundo["cliente"]["id"] != primero["cliente"]["id"]
+        assert cliente.get(ruta, headers=cabecera(segundo["token"])).json()["datos"]["vinculo"] == vinculo
+    finally:
+        cliente.app.dependency_overrides.pop(obtener_verificador, None)

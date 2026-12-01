@@ -7,7 +7,7 @@ Copias preparadas el 14-10-2026 a partir de los seis CSV proporcionados por Axel
 ## Cómo cargar
 
 1. Iniciar FoodSave con `iniciar-foodsave.cmd` y entrar como Administrador.
-2. Abrir **Datos iniciales → Primera carga completa** en `http://localhost:3100/inicializacion`.
+2. Abrir **Datos iniciales → Primera carga completa** en `http://localhost:3000/inicializacion` (o el puerto definido en `FOODSAVE_PUERTO_WEB`).
 3. Elegir los **cinco CSV de esta carpeta** juntos. Mantener sus nombres exactos:
 
    | Archivo | Filas de datos |

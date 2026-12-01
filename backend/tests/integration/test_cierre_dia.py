@@ -1,4 +1,7 @@
-"""Cierre del día: tickets de caja y tienda alimentan el historial que usa el modelo ML."""
+"""Cierre del día: solo los tickets de caja alimentan el historial que usa el modelo ML.
+
+Los tickets TIENDA son operativos, pero no entran a `venta_diaria` (ADR-009 §5).
+"""
 from datetime import date, timedelta
 
 import pytest
@@ -43,17 +46,11 @@ def fila(sesiones, producto_id):
                                                   VentaDiaria.fecha_local == DIA))
 
 
-def test_tienda_y_caja_se_consolidan_y_el_modelo_las_lee(escenario):
+def test_solo_caja_se_consolida_y_el_modelo_la_lee(escenario):
     (c, sesiones, admin, op, ids), cab, _, _ = escenario
     r, body = reservar(escenario, 5)
     assert r.status_code == 201, r.text
     reserva = r.json()["datos"]
-
-    # Una compra de la tienda en curso impide cerrar: quedaría fuera del día.
-    pendiente = c.post(RUTA, headers=admin, json={"fecha": DIA.isoformat(), "jornada_terminada": True})
-    assert pendiente.status_code == 409 and pendiente.json()["error"]["codigo"] == "RESERVAS_PENDIENTES"
-
-    assert c.post("/api/v1/integracion-tienda/ventas", headers=cab, json=venta(escenario, reserva, body)).status_code == 201
     ticket = venta_presencial(c, op, ids[0], 2, "venta-cierre-001")
     assert fila(sesiones, ids[0]) is None  # Vender no escribe el historial: la jornada sigue abierta.
 
@@ -61,16 +58,28 @@ def test_tienda_y_caja_se_consolidan_y_el_modelo_las_lee(escenario):
     assert abierta.status_code == 409 and abierta.json()["error"]["codigo"] == "JORNADA_ABIERTA"
     assert c.post(RUTA, headers=op, json={"fecha": DIA.isoformat(), "jornada_terminada": True}).status_code == 403
 
+    # Una compra de la tienda en curso ya no bloquea: el canal TIENDA no entra al historial.
     r = c.post(RUTA, headers=admin, json={"fecha": DIA.isoformat(), "jornada_terminada": True})
     assert r.status_code == 200, r.text
     datos = r.json()["datos"]
-    assert datos["unidades"] == 7 and datos["creadas"] == 1 and not datos["repetido"] and not datos["conflictos"]
+    assert datos["unidades"] == 2 and datos["creadas"] == 1 and not datos["repetido"] and not datos["conflictos"]
+
+    # La venta TIENDA confirmada es un ticket operativo, pero no cambia el cierre ni venta_diaria.
+    assert c.post("/api/v1/integracion-tienda/ventas", headers=cab, json=venta(escenario, reserva, body)).status_code == 201
+    repetido = c.post(RUTA, headers=admin, json={"fecha": DIA.isoformat(), "jornada_terminada": True}).json()["datos"]
+    assert repetido["repetido"] and repetido["cierre_id"] == datos["cierre_id"] and repetido["unidades"] == 2
     venta_dia = fila(sesiones, ids[0])
-    assert venta_dia.unidades_vendidas == 7 and venta_dia.revision_actual == 1
+    assert venta_dia.unidades_vendidas == 2 and venta_dia.revision_actual == 1
 
     with sesiones() as s:
         historial = leer_historial(s, [ids[0]], DIA, DIA + timedelta(days=1))
-    assert [(h.fecha_local, h.unidades_vendidas) for h in historial] == [(DIA, 7)]
+    assert [(h.fecha_local, h.unidades_vendidas) for h in historial] == [(DIA, 2)]
+
+    # FUN-001: la cobertura del cierre compara solo canales que van al historial (la venta TIENDA no la baja).
+    from app.modules.informes.indicadores import historial_operativo
+    with sesiones() as s:
+        kpi = historial_operativo(s, DIA, DIA)
+    assert kpi == {"unidades_en_tickets": 2, "unidades_cerradas_al_historial": 2, "cobertura_cierre_pct": 100.0}
 
     repetido = c.post(RUTA, headers=admin, json={"fecha": DIA.isoformat(), "jornada_terminada": True}).json()["datos"]
     assert repetido["repetido"] and repetido["cierre_id"] == datos["cierre_id"]
@@ -82,15 +91,16 @@ def test_tienda_y_caja_se_consolidan_y_el_modelo_las_lee(escenario):
         "clave_idempotencia": "anular-cierre-001", "motivo": "Venta duplicada en caja", "mercancia_no_entregada": True})
     assert anulada.status_code == 200, anulada.text
     segundo = c.post(RUTA, headers=admin, json={"fecha": DIA.isoformat(), "jornada_terminada": True}).json()["datos"]
-    assert segundo["actualizadas"] == 1 and segundo["unidades"] == 5
+    # Sin tickets de caja confirmados el producto pasa a 0; la venta TIENDA sigue sin contarse.
+    assert segundo["actualizadas"] == 1 and segundo["unidades"] == 0
     venta_dia = fila(sesiones, ids[0])
-    assert venta_dia.unidades_vendidas == 5 and venta_dia.revision_actual == 2
+    assert venta_dia.unidades_vendidas == 0 and venta_dia.revision_actual == 2
     with sesiones() as s:
         revisiones = s.scalars(select(RevisionVenta.unidades_vendidas).order_by(RevisionVenta.numero_revision)).all()
-    assert revisiones == [7, 5]
+    assert revisiones == [2, 0]
 
     lista = c.get(RUTA, headers=op).json()
-    assert lista["metadatos"]["hoy"] == DIA.isoformat() and [x["unidades"] for x in lista["datos"]] == [5, 7]
+    assert lista["metadatos"]["hoy"] == DIA.isoformat() and [x["unidades"] for x in lista["datos"]] == [0, 2]
 
 
 def test_no_sobrescribe_historial_importado_ni_cierra_el_futuro(escenario):
@@ -161,3 +171,119 @@ def test_cierre_evalua_el_pronostico_del_dia_y_alimenta_el_control_de_desviacion
     with sesiones() as s:
         aviso = s.scalar(select(AvisoOperacion))
     assert aviso.datos["accion"] == "REENTRENAR" and aviso.datos["corrida_id"] == corrida_id
+
+
+def test_reapertura_historica_con_solo_tienda_conserva_ausencia(escenario, monkeypatch):
+    (c, sesiones, admin, _op, ids), cab, _, _ = escenario
+    r, body = reservar(escenario, 5)
+    assert r.status_code == 201
+    assert c.post("/api/v1/integracion-tienda/ventas", headers=cab,
+                  json=venta(escenario, r.json()["datos"], body)).status_code == 201
+    solicitud = {"fecha": DIA.isoformat(), "jornada_terminada": True}
+    with monkeypatch.context() as anterior:
+        anterior.setattr(cierre, "CANALES", ("PRESENCIAL", "TIENDA"))
+        assert c.post(RUTA, headers=admin, json=solicitud).json()["datos"]["unidades"] == 5
+
+    assert c.post(RUTA, headers=admin, json=solicitud).json()["datos"]["actualizadas"] == 1
+    with sesiones() as s:
+        assert leer_historial(s, [ids[0]], DIA, DIA + timedelta(days=1)) == []
+        assert list(s.scalars(select(RevisionVenta.unidades_vendidas)
+                              .order_by(RevisionVenta.numero_revision))) == [5, None]
+    assert c.get("/api/v1/ventas", headers=admin).json()["datos"] == []
+    assert c.post(RUTA, headers=admin, json=solicitud).json()["datos"]["repetido"]
+
+    from app.modules.ventas.servicio import registrar_ventas_diarias
+
+    with sesiones.begin() as s:
+        registrar_ventas_diarias(s, {(ids[0], DIA): 0}, "importar-observacion-qa", "a" * 64, 1, "Cero observado")
+    with sesiones() as s:
+        observaciones = leer_historial(s, [ids[0]], DIA, DIA + timedelta(days=1))
+        assert [v.unidades_vendidas for v in observaciones] == [0]
+        assert list(s.scalars(select(RevisionVenta.unidades_vendidas)
+                              .order_by(RevisionVenta.numero_revision))) == [5, None, 0]
+
+
+def test_volver_a_un_total_previo_crea_revision_vigente(escenario):
+    (c, sesiones, admin, op, ids), _cab, _, _ = escenario
+    solicitud = {"fecha": DIA.isoformat(), "jornada_terminada": True}
+    ticket = venta_presencial(c, op, ids[0], 2, "cierre-vuelta-primero")
+    assert c.post(RUTA, headers=admin, json=solicitud).json()["datos"]["creadas"] == 1
+    assert c.post(f"/api/v1/ventas/tickets/{ticket['id']}/anular", headers=admin, json={
+        "clave_idempotencia": "cierre-vuelta-anula", "motivo": "Ticket reemplazado",
+        "mercancia_no_entregada": True,
+    }).status_code == 200
+    assert c.post(RUTA, headers=admin, json=solicitud).json()["datos"]["actualizadas"] == 1
+    venta_presencial(c, op, ids[0], 2, "cierre-vuelta-segundo")
+    resultado = c.post(RUTA, headers=admin, json=solicitud).json()["datos"]
+    assert resultado["actualizadas"] == 1 and not resultado["repetido"]
+    assert fila(sesiones, ids[0]).unidades_vendidas == 2
+
+
+def test_migracion_corrige_cierre_mixto_y_reserva_reevaluacion(escenario, monkeypatch):
+    from datetime import timezone
+
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from test_migraciones_entregas import cargar_revision
+
+    from app.modules.automatizaciones.modelos import EjecucionAutomatizacion
+    from app.modules.informes.indicadores import historial_operativo
+    from app.modules.pronosticos.modelos import ArtefactoModelo, CorridaPronostico, Pronostico
+    from app.modules.pronosticos.servicio import modelo_listo
+    from app.core.errores import ErrorAPI
+
+    (c, sesiones, admin, op, ids), cab, _, _ = escenario
+    migracion = cargar_revision("0029_cierre_presencial")
+    motor = sesiones.kw["bind"]
+    with motor.begin() as conn, Operations.context(MigrationContext.configure(conn)):
+        migracion.downgrade()
+    respuesta, cuerpo = reservar(escenario, 5)
+    assert c.post("/api/v1/integracion-tienda/ventas", headers=cab,
+                  json=venta(escenario, respuesta.json()["datos"], cuerpo)).status_code == 201
+    venta_presencial(c, op, ids[0], 2, "cierre-mixto-qa-caja")
+    with monkeypatch.context() as anterior:
+        anterior.setattr(cierre, "CANALES", ("PRESENCIAL", "TIENDA"))
+        assert c.post(RUTA, headers=admin, json={"fecha": DIA.isoformat(), "jornada_terminada": True}
+                      ).json()["datos"]["unidades"] == 7
+    with sesiones.begin() as s:
+        cierre_viejo = s.scalar(select(RevisionVenta))
+        posterior = cierre_viejo.creado_en.replace(tzinfo=timezone.utc) + timedelta(seconds=2)
+        modelos = []
+        for version, corte in (("entrenado-con-mezcla", DIA), ("entrenado-antes", DIA - timedelta(days=1))):
+            modelo = ArtefactoModelo(
+                version_modelo=version, ruta_local=version, sha256="a" * 64,
+                huella_datos_entrenamiento="a" * 64, fecha_corte_entrenamiento=corte,
+                particion_json={"inicio_entrenamiento": "2026-10-01"}, estado="LISTO_DEMO",
+                entrenado_en=posterior, metricas_json={"wape": 10},
+            )
+            s.add(modelo)
+            modelos.append(modelo)
+        tarea = EjecucionAutomatizacion(tipo="GENERAR_PROPUESTA", clave_idempotencia="cierre-mixto-qa",
+                                        huella_entrada="a" * 64, datos_entrada_json={}, estado="COMPLETADA")
+        s.add(tarea)
+        s.flush()
+        corrida = CorridaPronostico(ejecucion_id=tarea.id, modelo_id=modelos[1].id, tipo="DEMO_PROGRAMADA",
+                                    clave_ejecucion="pronostico-mixto-qa", huella_datos_entrada="a" * 64,
+                                    fecha_objetivo=DIA, estado="COMPLETADA")
+        s.add(corrida)
+        s.flush()
+        s.add(Pronostico(corrida_id=corrida.id, producto_id=ids[0], estado="DISPONIBLE", cantidad_pronosticada=2))
+        contaminado_id, anterior_id, corrida_id = modelos[0].id, modelos[1].id, corrida.id
+
+    with motor.begin() as conn, Operations.context(MigrationContext.configure(conn)):
+        migracion.upgrade()
+    with sesiones() as s:
+        observaciones = leer_historial(s, [ids[0]], DIA, DIA + timedelta(days=1))
+        assert [venta.unidades_vendidas for venta in observaciones] == [2]
+        assert historial_operativo(s, DIA, DIA)["cobertura_cierre_pct"] == 100
+        assert list(s.scalars(select(RevisionVenta.unidades_vendidas)
+                              .order_by(RevisionVenta.numero_revision))) == [7, 2]
+        with pytest.raises(ErrorAPI) as retirado:
+            modelo_listo(s, contaminado_id)
+        assert retirado.value.codigo == "MODELO_REENTRENAR"
+        assert modelo_listo(s, anterior_id).metricas_json is None
+        evaluar = s.scalar(select(EjecucionAutomatizacion).where(
+            EjecucionAutomatizacion.tipo == "EVALUAR_PRONOSTICO"))
+        assert evaluar.estado == "PENDIENTE"
+        assert evaluar.datos_entrada_json == {"corrida_id": corrida_id,
+                                               "revisiones": [[ids[0], observaciones[0].revision_venta_id]]}

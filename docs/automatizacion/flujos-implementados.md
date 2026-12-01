@@ -284,7 +284,7 @@ flowchart TD
 
 | Funcionalidad | Estado / relación con estos flujos |
 |---|---|
-| Simulador de jornada acelerada | Fuera de alcance; las ventas reales llegan por caja y tienda y el cierre del día las lleva al historial. |
+| Simulador de jornada acelerada | Fuera de alcance; las ventas reales llegan por caja y tienda; el cierre del día lleva solo las de caja al historial (ADR-009 §5). |
 | Reentrenamiento sin aprobación humana | Fuera de alcance: la desviación del pronóstico avisa y el administrador decide entrenar. |
 | Publicar promociones sin aprobación | No ocurre: F05 sugiere; solo una promoción aprobada se publica en la tienda. |
 | WhatsApp | Pendiente: los avisos externos usan Telegram o correo y la salida admite otro adaptador. |

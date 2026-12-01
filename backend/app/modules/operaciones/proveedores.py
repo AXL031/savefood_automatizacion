@@ -25,7 +25,7 @@ def crear_enlace(s, pedido_id):
     r = SolicitudProveedor(pedido_id=pedido_id, token_hash=hashlib.sha256(token.encode()).hexdigest(),
         estado='PENDIENTE', expira_en=datetime.now(timezone.utc)+timedelta(hours=1))
     s.add(r); s.flush()
-    base = (os.getenv('PUBLIC_BASE_URL') or os.getenv('FRONTEND_ORIGIN', 'http://localhost:3100')).rstrip('/')
+    base = (os.getenv('PUBLIC_BASE_URL') or os.getenv('FRONTEND_ORIGIN', 'http://localhost:3000')).rstrip('/')
     return {'url': f'{base}/proveedor/pedido/{token}', 'expira_en': r.expira_en.isoformat(), 'solicitud_id': r.id}
 
 

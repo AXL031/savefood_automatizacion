@@ -109,7 +109,7 @@ def enviar_pedido(envio_id: int, token: str):
 
 @celery_app.task(name="foodsave.cerrar_jornada_anterior", ignore_result=True)
 def cerrar_jornada_anterior():
-    """Consolida las ventas de caja y tienda del día anterior en el historial del modelo."""
+    """Consolida las ventas de caja del día anterior en el historial del modelo (TIENDA queda fuera, ADR-009)."""
     from app.core.base_datos import SessionLocal
     from app.modules.ventas.cierre import cerrar_dia_anterior
     with SessionLocal.begin() as sesion:

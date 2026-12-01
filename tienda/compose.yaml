@@ -4,8 +4,19 @@ services:
     build: ./backend
     ports:
       - "127.0.0.1:8001:8001"
+    healthcheck:  # OPS-002
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/salud', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
     environment:
       TIENDA_MODO: ${TIENDA_MODO:-ejemplo}
+      TIENDA_DOCS_HABILITADA: ${TIENDA_DOCS_HABILITADA:-1}
+      TIENDA_LIMITE_COTIZAR_POR_MINUTO: ${TIENDA_LIMITE_COTIZAR_POR_MINUTO:-120}
+      TIENDA_LIMITE_PAGOS_POR_10_MIN: ${TIENDA_LIMITE_PAGOS_POR_10_MIN:-20}
+      TIENDA_MAX_UNIDADES_POR_PEDIDO: ${TIENDA_MAX_UNIDADES_POR_PEDIDO:-40}
+      TIENDA_RETENCION_DIAS: ${TIENDA_RETENCION_DIAS:-90}
       FOODSAVE_API_INTERNA_URL: ${FOODSAVE_API_INTERNA_URL:-http://host.docker.internal:8000}
       FOODSAVE_INTEGRACION_TOKEN: ${FOODSAVE_INTEGRACION_TOKEN:-}
       FOODSAVE_PUBLICACION_TOKEN: ${FOODSAVE_PUBLICACION_TOKEN:-}
@@ -23,6 +34,7 @@ services:
     build: ./backend
     command: python -m checkout.conciliador
     environment:
+      TIENDA_RETENCION_DIAS: ${TIENDA_RETENCION_DIAS:-90}
       TIENDA_DATABASE_URL: sqlite:////datos/tienda.db
       FOODSAVE_API_INTERNA_URL: ${FOODSAVE_API_INTERNA_URL:-http://host.docker.internal:8000}
       FOODSAVE_INTEGRACION_TOKEN: ${FOODSAVE_INTEGRACION_TOKEN:-}
@@ -41,6 +53,12 @@ services:
         NEXT_PUBLIC_TIENDA_MODO: ${TIENDA_MODO:-ejemplo}
     ports:
       - "127.0.0.1:3101:3000"
+    healthcheck:  # OPS-002
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/tienda"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     depends_on:
       - api
     restart: unless-stopped

@@ -14,4 +14,5 @@ Empezar por la [guía de alcance](guia-inicio-desarrollo.md) (qué se construye)
 | [Base de datos](base_de_datos/README.md) | Esquema, diccionario y ER |
 | [Automatización](automatizacion/README.md) | [Flujos implementados para diagramar](automatizacion/flujos-implementados.md), programación y reintentos |
 | [Equipo](equipo/README.md) | Responsabilidades, Git, cronograma y avances |
+| [Despliegue de 0029](despliegue-pr27-0029.md) | Preparación, respaldo, actualización de FoodSave y Tienda y reversión |
 | [Visión futura](vision-futura.md) | Lo que queda después de la demo |

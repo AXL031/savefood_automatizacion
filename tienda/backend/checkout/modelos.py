@@ -61,3 +61,10 @@ class PedidoComercial(Base):
     intentos: Mapped[int] = mapped_column(Integer,default=0)
     ultimo_error: Mapped[str | None] = mapped_column(String(160))
     proximo_intento: Mapped[datetime] = mapped_column(DateTime(timezone=True),default=lambda:datetime.now(timezone.utc))
+
+
+class IdentidadPago(Base):
+    """Propietario de una compra, estable entre restauraciones de FoodSave."""
+    __tablename__ = "identidad_pago"
+    pago_id: Mapped[str] = mapped_column(ForeignKey("pago_tienda_prueba.id", ondelete="RESTRICT"), primary_key=True)
+    vinculo: Mapped[str] = mapped_column(String(64), index=True)
