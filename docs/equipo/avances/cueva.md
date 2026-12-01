@@ -6,6 +6,8 @@ Leer [dependencias](../dependencias.md) y [reglas del registro](README.md). Este
 
 ## Resumen vigente
 
+- **01-12-2026 · Preparación de despliegue del PR #27, Codex para Axel (A04).** Procedimiento para actualizar la instalación habitual con `0029_cierre_presencial`, respaldo de ambas bases y volúmenes, verificación y reversión. El commit funcional `af99aae` sigue en la rama local y el PR de GitHub aún apunta a `e97dc88`. Ver [procedimiento](../../despliegue-pr27-0029.md) y bitácora.
+
 - **30-11-2026 · Correcciones del PR #27, Codex para Axel (A01/A04, E01/E04, K02/K03, V02, M02 y T02/T04).** En el worktree de auditoría, la revisión 0029 concilia cierres mixtos y protege el historial y la inferencia. También se corrigieron la retención de datos, el vínculo estable de compras, la cotización fuera del tope, la selección de Automatización, la anulación de tandas y el aviso de revocación de sesión. Evidencia y condiciones de despliegue en la bitácora.
 
 - **04-11-2026 · Publicación solicitada por Axel, Codex (A04/E04):** cambios de hoy publicados en `origin/cueva` mediante [d383659](https://github.com/AXL031/savefood_automatizacion/commit/d383659): clasificación comercial, diseño administrativo compartido, detalle compacto de ingredientes y campos nativos, con pruebas y documentación (32 archivos). Push normal confirmado desde `5d30abf`; tienda independiente conservada. Respaldos, credenciales, capturas y operaciones locales de base quedan fuera de Git. Pruebas del corte documentadas abajo; publicación no certifica CI ni integración en main. Este cierre documental acompaña la entrega.
@@ -119,6 +121,14 @@ Leer [dependencias](../dependencias.md) y [reglas del registro](README.md). Este
 - **Siguiente paso:** revisión por otro integrante antes de integrar `main`; reproducción en otra PC y prueba Telegram real autorizada pendientes. Docker no disponible durante la comprobación adicional del 12-10; no se modifica ni se vuelve a acreditar el arranque local del corte anterior.
 
 ## Bitácora
+
+### 01-12-2026 America/Lima — Preparar el despliegue de 0029
+
+- **Autor y tareas:** Codex para Axel (A04), con fronteras de Ventas [Sanchez](sanchez.md), ML [Bohorquez](bohorquez.md) y Tienda [Rojas](rojas.md). Estado **PARCIAL**. Procedimiento preparado para la instalación habitual y salida a la espera de integrar el nuevo SHA.
+- **Entrega:** [despliegue de 0029](../../despliegue-pr27-0029.md) con orden de release, etiquetado de imágenes, parada ordenada de escritores, respaldo conjunto, migración, aceptación, activación escalonada y reversión. Contrato de datos en [cierre de caja](../../api/contrato-caja-presencial.md).
+- **Configuración comprobada:** Compose resuelve FoodSave 3100/8000 y Tienda 3101/8001 en los proyectos habituales. Volúmenes detectados. Las dos credenciales HTTP concordaron, Tienda está en modo API con Payme de preproducción habilitado, simulación apagada y merma automática habilitada. Los dos Compose carecen de ID Google efectivo. Para acreditar la sesión real se requiere configurarlo en ambos.
+- **Verificación:** compiladas las dos imágenes de backend de QA. Ruff correcto. En PostgreSQL desechable, respaldo y restauración de 0028 correctos, actualización a 0029 y `alembic check` conformes. Corte PostgreSQL/Redis con 42 pruebas correctas, incluido un cierre mixto conciliado. E2E en red propia con datos sintéticos y Payme falso con 17 comprobaciones correctas. Tres bloques PowerShell del procedimiento analizados y Compose validado con la configuración local.
+- **Siguiente paso:** incorporar `af99aae` al [PR #27](https://github.com/AXL031/savefood_automatizacion/pull/27), obtener checks del nuevo SHA y preparar el corte con un respaldo de la instalación habitual. Durante la verificación los servicios habituales figuran detenidos. El ensayo usó bases separadas.
 
 ### 30-11-2026 America/Lima — Correcciones de auditoría del PR #27
 
